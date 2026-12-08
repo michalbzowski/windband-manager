@@ -73,8 +73,8 @@
 }
 
 /* Attendance status bar: SVG icons inside chips. Size set here (icons.html
-   holds no inline styles); 13px keeps the line box of the chip unchanged —
-   do NOT add padding/radius, see ISSUE #119 geometry note in this file. */
+   holds no inline styles); 13px fits the compact pill line box (pill geometry in
+   .response-filter-btn below — supersedes the old "no padding/radius" #119 note). */
 #attendance-response-filter-container .response-filter-btn svg {
     width: 13px;
     height: 13px;
@@ -88,10 +88,11 @@
    prawą krawędź (zmierzone scrollWidth 607 px przy 360 px), a strona nie miała
    poziomego scrolla — chipy były nieosiągalne. Zawijanie dotyczy wyłącznie dwóch
    pasków czipów obecności/odpowiedzi; Pico-owe grupy (member-status-toggle,
-   status-cluster) zostają nienaruszone. Nie zmieniam display ani wysokości w
-   jednym rzędzie — geometria inline-flex jest identyczna jak baseline
-   AttendanceListHeaderTakeoverUiTest (ISSUE #119 tolerancje StickyManager);
-   na desktopie czipy nadal mieszczą się w jednej linii, więc zwisów nie widać. */
+   status-cluster) zostają nienaruszone. Zawijanie działa tak jak w tamtym
+   fixie; geometria czipów (kompaktowe pigułki) jest w sekcji .response-filter-btn
+   poniżej i pokryta testem AttendanceFilterCompactUiTest, a behavior #119
+   (przeniesienie nagłówka) maszyną pozycyjną — toleruje zmianę wysokości,
+   AttendanceListHeaderTakeoverUiTest. */
 #attendance-response-filter-container,
 #response-filter-container {
     flex-wrap: wrap;
@@ -103,11 +104,47 @@
     border-radius: 4px;
 }
 
+/* Status chips — compact pills (UX report 2026-12-08: "przyciski ogromne, zasłaniają
+   dane kluczowe"). Previously these were bare inline text lines; on a phone each wrapped to
+   its own full-width row (measured ~220px tall under Pico's [role=button] treatment), which
+   is exactly what dominated the screen and covered the list. Compact pill geometry below
+   restores a single wrap-friendly chip row. The #119 sticky handoff is POSITION-based, so it
+   tolerates the height change — kept green by AttendanceListHeaderTakeoverUiTest, and the
+   compactness itself is locked in by AttendanceFilterCompactUiTest. */
 .response-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    background: var(--pico-secondary-background, #f3f4f6);
+    /* hairline border; hover/active only swap the COLOR (width stays 1px, so no box jump) */
+    border: 1px solid var(--pico-muted-border-color, rgba(0, 0, 0, 0.08));
     cursor: pointer;
-    transition: all 0.15s ease;
-    border: 2px solid transparent;
+    /* NB: never "transition: all" here — Chromium zeroes border-radius on flex items while a
+       transition-all runs (measured: computed radius 0px vs 12px with scoped transitions) */
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
+[data-theme="dark"] .response-filter-btn { background: #26262e; border-color: rgba(148, 163, 184, 0.25); }
+@media (prefers-color-scheme: dark) {
+    .response-filter-btn { background: #26262e; border-color: rgba(148, 163, 184, 0.25); }
+}
+
+/* Cascade armor for the pill radius: Pico's own [role=button] block competes with these
+   chips (in measured Chromium builds the computed radius collapsed to 0px despite this rule
+   winning specificity+order — reproduced at 390x844, both on rehearsal and event pages).
+   An !important scoped under each real container is the verified working fix: computed
+   border-radius reads 999px. The base declaration above stays for browsers where the plain
+   rule suffices. */
+#attendance-response-filter-container .response-filter-btn,
+#response-filter-container .response-filter-btn { border-radius: 999px !important; }
+
+.response-filter-btn svg { flex: none; }
+/* inner count badge + icon stay on the axis and never stretch */
+.response-filter-btn > span { flex: none; font-weight: 600; }
 
 .response-filter-btn:hover {
     transform: scale(1.05);
@@ -2862,6 +2899,32 @@ body.filter-pinned #uber-filter-container {
     position: sticky;
     top: 0;
     z-index: 950;
+}
+
+/* ============================================================
+   UX compactness (2026-12-08 report: "przyciski ogromne i zasłaniają
+   dane, które są tu kluczowe"). While PINNED the bar is a tool, not content:
+   drop the redundant label row and tighten paddings so on an 844px-tall
+   phone it stays a thin strip (< ~20% of the viewport) and the attendance
+   list below remains readable. Height change while pinned does NOT affect
+   the #119 handoff — that machine only reads the filter's TOP edge (H and 0
+   crossings), and AttendanceFilterCompactUiTest locks the compact geometry.
+   ============================================================ */
+body.filter-pinned .uber-filter-label { display: none; }
+body.filter-pinned .attendance-filter-container,
+body.filter-pinned .participant-filter-container,
+body.filter-pinned .response-filter-container {
+    padding-top: 0.2rem;
+    padding-bottom: 0.25rem;
+    margin-bottom: 0.4rem;
+}
+body.filter-pinned .uber-filter-input {
+    padding: 0.38rem 0.5rem;
+    max-width: 340px;
+}
+body.filter-pinned .response-filter-btn {
+    padding: 0.22rem 0.55rem;
+    font-size: 0.74rem;
 }
 
 /* ============================================================
