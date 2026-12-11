@@ -7,6 +7,7 @@ import pl.michalbzowski.windband.domain.band.Band;
 import pl.michalbzowski.windband.domain.band.BandRepository;
 import pl.michalbzowski.windband.domain.member.Instrument;
 import pl.michalbzowski.windband.domain.member.Instrument.AliasValidationException;
+import pl.michalbzowski.windband.domain.member.Instrument.SubtagValidationException;
 import pl.michalbzowski.windband.domain.member.InstrumentRepository;
 import pl.michalbzowski.windband.domain.member.Member;
 import pl.michalbzowski.windband.domain.member.MemberRepository;
@@ -45,6 +46,8 @@ public class InstrumentCommandService {
 
     private static final String INSTRUMENT_IN_USE_MESSAGE = "Cannot delete instrument that is assigned to one or more members";
     private static final String ALIAS_OF_ANOTHER_MESSAGE = "Cannot delete instrument that another instrument aliases";
+    /** 2026-12-ksiazeczki (T1): Polish because the user sees it verbatim in a toast (Issue #269 style). */
+    private static final String SUBTAGS_ATTACHED_MESSAGE = "Nie można usunąć tagu, który ma przypisane pod-tagi";
     /**
      * Issue #269. Polish because the user sees it verbatim in a toast — unlike the
      * two English constants above, which are consumed by tests and logs only.
@@ -153,6 +156,42 @@ public class InstrumentCommandService {
         return instrumentRepository.save(self);
     }
 
+    // ── 2026-12-ksiazeczki (T1): sub-tag maintenance ("Klarnet 1" → "Klarnet") ──────────
+
+    /**
+     * Makes tag {@code id} a sub-tag of tag {@code parentId}. Band-scoped by {@code teamId};
+     * passing {@code parentId == null} clears the sub-tag pointer (the tag becomes top-level again).
+     * <p>
+     * Rules enforced here, on top of the {@link Instrument.SubtagValidationException} domain guard:
+     * <ul>
+     *   <li>{@code id != parentId} — a tag cannot be its own parent,</li>
+     *   <li>the parent must itself be top-level (no depth-2 chains: "a sub-tag has no sub-tags"),</li>
+     *   <li>both rows exist and are in scope for the caller's band.</li>
+     * </ul>
+     *
+     * @throws IllegalArgumentException if either id does not exist in scope ("not found" semantics).
+     * @throws SubtagValidationException if a domain rule is violated (self-parent / cross-band / depth 2).
+     */
+    @Transactional
+    public Instrument updateParentTag(Long id, Long parentId, Long teamId) {
+        Instrument self = resolveVisibleInstrument(id, teamId);
+        if (parentId == null) {
+            self.clearParentTag();
+            return instrumentRepository.save(self);
+        }
+        if (id.equals(parentId)) {
+            throw new SubtagValidationException("Tag nie może być rodzicem samego siebie", self, self);
+        }
+        Instrument parent = resolveVisibleInstrument(parentId, teamId);
+        if (parent.isSubtag()) {
+            throw new SubtagValidationException(
+                    "'" + parent.getName() + "' jest już pod-tagiem; pod-tagi nie grupują innych pod-tagów",
+                    self, parent);
+        }
+        self.setParentTag(parent);    // entity-level guard: band equality + depth (second net)
+        return instrumentRepository.save(self);
+    }
+
     /**
      * Convenience: returns all roots of a band (an alias's primary for each role). Read-path used by
      * US-1.5 distribution and by the admin UI "list root instruments" pane. Band-null callers get an
@@ -219,6 +258,15 @@ public class InstrumentCommandService {
         if (!reverseAliases.isEmpty()) {
             throw new InstrumentInUseException(
                     ALIAS_OF_ANOTHER_MESSAGE + " by: " + reverseAliases.stream().map(Instrument::getName).collect(Collectors.joining(", ")),
+                    instrument.getName(),
+                    List.of());
+        }
+        // 2026-12-ksiazeczki (T1): a tag that groups sub-tags ("Klarnet" over "Klarnet 1/2/…") is
+        // load-bearing for the booklet instrument lists — removing it would orphan every sub-tag.
+        List<Instrument> attachedSubtags = instrumentRepository.findSubtagsByParent(instrument);
+        if (!attachedSubtags.isEmpty()) {
+            throw new InstrumentInUseException(
+                    SUBTAGS_ATTACHED_MESSAGE + ": " + attachedSubtags.stream().map(Instrument::getName).collect(Collectors.joining(", ")),
                     instrument.getName(),
                     List.of());
         }

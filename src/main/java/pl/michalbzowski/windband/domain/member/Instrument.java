@@ -10,9 +10,10 @@ import java.util.Objects;
 
 /**
  * A band-scoped instrument (e.g. "Trąbka", "Flet"), optionally an alias of a primary
- * instrument in the same band (e.g. "Kornet" → "Trąbka"). Root instruments do not have
- * {@link #aliasOf}; aliases form at most a 1-step relationship in this data model —
- * see US-1.2 of the score-library plan ({@code docs/plans/biblioteka-utworow-user-stories.md}).
+ * instrument in the same band (e.g. "Kornet" → "Trąbka") and optionally a SUB-TAG of a parent
+ * tag (e.g. "Klarnet 1" / "Klarnet 2" / "Klarnet Basowy" → "Klarnet"). Root instruments do not
+ * have {@link #aliasOf}/{@link #parentTag}; both relationships are at most 1 step deep in this
+ * data model — see US-1.2 of the score-library plan and 2026-12-ksiazeczki (T1, V51).
  */
 @Entity
 @Table(name = "instruments", uniqueConstraints = {
@@ -49,6 +50,16 @@ public class Instrument {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "alias_of_id")
     private Instrument aliasOf;
+
+    /**
+     * 2026-12-ksiazeczki (T1, V51): self-reference that marks this tag as a SUB-TAG of {@code parentTag}
+     * (e.g. "Klarnet 1" → "Klarnet"). Nullable, lazy, same band, depth ≤ 1 (a sub-tag cannot have its own
+     * sub-tags) — the inverse navigation goes through {@code InstrumentRepository.findSubtagsByParent}
+     * (same denormalisation stance as {@link #aliasOf}).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_tag_id")
+    private Instrument parentTag;
 
     private Instrument(String name) {
         this.name = Objects.requireNonNull(name, "instrument name required");
@@ -153,6 +164,51 @@ public class Instrument {
 
     // SpotBugs/Checkstyle: no public factory for the alias-of self-reference — use setAliasOf(...).
     /**
+     * 2026-12-ksiazeczki (T1): makes this tag a SUB-TAG of {@code parent} (e.g. "Klarnet 1" → "Klarnet").
+     * <p>
+     * Invariants (mirroring the US-1.2 alias split — entity-level guard here, service-level band
+     * scoping in {@code InstrumentCommandService.updateParentTag}):
+     * </p>
+     * <ul>
+     *   <li>{@code parent != this} — a tag cannot be its own parent (cycle);</li>
+     *   <li>same band when both sides carry one — sub-tags never cross bands;</li>
+     *   <li>{@code parent.parentTag == null} — depth ≤ 1: "a sub-tag has no sub-tags"
+     *       ("Klarnet" is a parent; "Klarnet 1" never groups under another sub-tag).</li>
+     * </ul>
+     */
+    public void setParentTag(Instrument parent) {
+        if (parent == this) {
+            throw new SubtagValidationException("Tag nie może być rodzicem samego siebie", this, parent);
+        }
+        Long myBand = this.band == null ? null : this.band.getId();
+        Long otherBand = parent.getBand() == null ? null : parent.getBand().getId();
+        if (myBand != null && otherBand != null && !myBand.equals(otherBand)) {
+            throw new SubtagValidationException(
+                    "Pod-tag musi należeć do tego samego zespołu co jego tag nadrzędny", this, parent);
+        }
+        if (parent.getParentTag() != null) {
+            throw new SubtagValidationException(
+                    "'" + safeName(parent) + "' jest już pod-tagiem; pod-tagi nie grupują innych pod-tagów",
+                    this, parent);
+        }
+        this.parentTag = parent;
+    }
+
+    /** Convenience: clears the sub-tag relationship (the tag becomes a top-level tag again). */
+    public void clearParentTag() {
+        this.parentTag = null;
+    }
+
+    /** {@code true} when this tag is a sub-tag of another ("Klarnet 1" → true). */
+    public boolean isSubtag() {
+        return this.parentTag != null;
+    }
+
+    private static String safeName(Instrument instrument) {
+        return instrument == null || instrument.getName() == null ? "ten tag" : instrument.getName();
+    }
+
+    /**
      * Thrown when a write violates the alias invariants (self-alias, cross-band alias, or an alias chain).
      * The message is safe to surface verbatim in UI error text (contains instrument names only, no stack).
      */
@@ -172,6 +228,30 @@ public class Instrument {
 
         public Instrument getTarget() {
             return target;
+        }
+    }
+
+    /**
+     * 2026-12-ksiazeczki (T1): thrown when a sub-tag write violates the invariants (self-parent,
+     * cross-band parent, or depth-2 grouping). Extends IllegalStateException → 409 with the message
+     * as the body; the message is Polish on purpose (user-facing toast text).
+     */
+    public static class SubtagValidationException extends IllegalStateException {
+        private final Instrument child;
+        private final Instrument parent;
+
+        public SubtagValidationException(String message, Instrument child, Instrument parent) {
+            super(message);
+            this.child = child;
+            this.parent = parent;
+        }
+
+        public Instrument getChild() {
+            return child;
+        }
+
+        public Instrument getParent() {
+            return parent;
         }
     }
 }
