@@ -68,6 +68,14 @@ public class InstrumentRepositoryAdapter implements InstrumentRepository {
     }
 
     @Override
+    public List<Instrument> findSubtagsByParent(Instrument parent) {
+        if (parent == null || parent.getId() == null) {
+            return List.of();
+        }
+        return springDataRepo.findAllByParentTagId(parent.getId());
+    }
+
+    @Override
     public List<Instrument> findRootInstrumentsByBandId(Long bandId) {
         if (bandId == null) {
             return List.of();

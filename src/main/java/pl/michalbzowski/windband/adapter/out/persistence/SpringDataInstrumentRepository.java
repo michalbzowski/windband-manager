@@ -20,6 +20,15 @@ public interface SpringDataInstrumentRepository extends JpaRepository<Instrument
     @Query("SELECT i FROM Instrument i WHERE i.aliasOf IS NOT NULL AND i.aliasOf.id = :canonicalId ORDER BY i.name ASC")
     List<Instrument> findByAliasOf_Id(@Param("canonicalId") Long canonicalId);
 
+    /**
+     * 2026-12-ksiazeczki (T1): inverse navigation of {@code Instrument.parentTag} — the sub-tags of a
+     * parent tag, name-ordered. {@code i.parentTag.id = :parentId} (null-safe equality) instead of a
+     * derived {@code findByParentTag(...)} keeps the comparison on the scalar FK, same discipline as
+     * {@link #findByAliasOf_Id} above.
+     */
+    @Query("SELECT i FROM Instrument i WHERE i.parentTag.id = :parentId ORDER BY i.name ASC")
+    List<Instrument> findAllByParentTagId(@Param("parentId") Long parentId);
+
     @Query("SELECT i FROM Instrument i WHERE i.band.id = :bandId AND i.aliasOf IS NULL ORDER BY i.sortPriority ASC, i.name ASC")
     List<Instrument> findRootInstrumentsByBandId(@Param("bandId") Long bandId);
 

@@ -34,4 +34,12 @@ public interface InstrumentRepository {
     Optional<Instrument> findByNameIgnoreCaseAndBandId(String name, Long bandId);
 
     Optional<Instrument> findByIdAndBandId(Long id, Long bandId);
+
+    /**
+     * 2026-12-ksiazeczki (T1): all sub-tags whose parent is {@code parent} (inverse navigation of
+     * {@link Instrument#getParentTag()}), ordered by name. Empty list when {@code parent} is null or
+     * has no id yet — the delete guard and the tag-page grouping both rely on that leniency for
+     * rows still being saved.
+     */
+    List<Instrument> findSubtagsByParent(Instrument parent);
 }

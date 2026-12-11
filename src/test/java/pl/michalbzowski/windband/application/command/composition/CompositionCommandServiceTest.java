@@ -75,6 +75,10 @@ class CompositionCommandServiceTest extends BaseIntegrationTest {
     @BeforeEach
     void cleanCompositions() {
         // children before parents: bound parts keep score_files alive via FK6JYX…
+        // 2026-12-ksiazeczki: reference rows of the booklet feature point into compositions and
+        // composition_instruments — they must go first (test DB schema is Hibernate-managed, no FK cascade)
+        jdbcTemplate.execute("DELETE FROM booklet_overrides");
+        jdbcTemplate.execute("DELETE FROM booklet_parts");
         jdbcTemplate.execute("DELETE FROM composition_instruments");
         jdbcTemplate.execute("DELETE FROM score_files");
         jdbcTemplate.execute("DELETE FROM compositions");
