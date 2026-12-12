@@ -42,9 +42,10 @@ class AddPartEndpointTest {
         var scoreFiles = mock(ScoreFileListQueryService.class);
         var analysis = mock(ScoreAnalysisQueryService.class);
         var instruments = mock(InstrumentQueryService.class);
-        // The production constructor takes: (queryService, commandService, scoreFiles, analysis, instruments).
+        var booklets = mock(pl.michalbzowski.windband.application.query.booklet.BookletQueryService.class);
+        // The production constructor takes: (queryService, commandService, scoreFiles, analysis, instruments, booklets).
         controller = new CompositionPageController(queryService, commandService,
-                scoreFiles, analysis, instruments);
+                scoreFiles, analysis, instruments, booklets);
 
         band1User = new WindbandOidcUser(
                 mock(OidcUser.class), 100L, "user1", "u1@example.com",

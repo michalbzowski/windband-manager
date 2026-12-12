@@ -106,8 +106,18 @@ public abstract class UiTestBase {
         if (browserPath != null) {
             options.setBinary(browserPath);
         }
+        customizeChromeOptions(options);
         driver = new ChromeDriver(options);
         System.out.println("[UiTestBase] ChromeDriver session created successfully");
+    }
+
+    /**
+     * Extension point for test classes that need extra browser configuration
+     * (e.g. a download sink via "prefs" -> "download.default_directory").
+     * Default: no-op, so the existing suite is unaffected.
+     */
+    protected void customizeChromeOptions(ChromeOptions options) {
+        // Intentionally empty — subclasses override when they need it.
     }
 
     /**
