@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pl.michalbzowski.windband.adapter.in.security.WindbandOidcUser;
 import pl.michalbzowski.windband.application.command.composition.CompositionCommandService;
 import pl.michalbzowski.windband.application.command.composition.CreateCompositionCommand;
+import pl.michalbzowski.windband.application.query.booklet.BookletQueryService;
 import pl.michalbzowski.windband.application.query.composition.CompositionQueryService;
 import pl.michalbzowski.windband.application.query.composition.ScoreFileListQueryService;
 import pl.michalbzowski.windband.application.query.instrument.InstrumentQueryService;
@@ -41,6 +42,7 @@ public class CompositionPageController {
     private final ScoreFileListQueryService scoreFileListQueryService;
     private final ScoreAnalysisQueryService analysisQueryService;
     private final InstrumentQueryService instrumentQueryService;
+    private final BookletQueryService bookletQueryService;
 
     @GetMapping
     public String list(@PathVariable Long bandId,
@@ -364,6 +366,8 @@ public class CompositionPageController {
         model.addAttribute("bandInstruments", instrumentQueryService.findAll(bandId));
         model.addAttribute("composition", composition);
         model.addAttribute("bandId", bandId);
+        // 2026-12-zestaw-druku — przycisk zestawu do druku tylko gdy zespół ma zdefiniowane książeczki.
+        model.addAttribute("hasBooklets", !bookletQueryService.listBooklets(bandId).isEmpty());
         if (Boolean.TRUE.equals(isHtmx)) {
             return "compositions/detail :: #compositions-content";
         }

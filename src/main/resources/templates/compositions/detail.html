@@ -85,6 +85,12 @@
                         <button type="button" id="analyze-composition-btn" class="primary"
                                 th:if="${scoreFiles != null and !scoreFiles.isEmpty()}"
                                 onclick="openAnalyzeModal()">🎼 Analizuj</button>
+
+                        <!-- 2026-12-zestaw-druku — pobranie PDF z głosami do wszystkich książeczek zespołu -->
+                        <a id="print-set-btn" class="primary icon-btn"
+                           th:if="${hasBooklets}"
+                           th:href="@{'/bands/' + ${bandId} + '/compositions/' + ${composition.id} + '/print-set'}"
+                           title="Pobierz PDF: głosy tego utworu dla wszystkich książeczek zespołu (sekcje A→F)">🖨️ Przygotuj do druku zestaw dla książki</a>
                         
                         <span class="status-cluster" role="group" aria-label="Zmiana statusu utworu">
                             <button type="button" id="archive-composition-btn" class="secondary icon-btn"

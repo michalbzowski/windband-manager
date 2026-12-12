@@ -163,6 +163,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(errorBody(ex.getMessage()));
     }
 
+    /** 2026-12-zestaw-druku — planowanie druku się nie udało (braki plików / brak dopasowań) → 422. */
+    @ExceptionHandler({pl.michalbzowski.windband.application.query.printset.PrintSetQueryService.MissingFilesException.class,
+                       pl.michalbzowski.windband.application.query.printset.PrintSetQueryService.EmptyPrintSetException.class,
+                       pl.michalbzowski.windband.application.query.printset.PrintSetQueryService.ScoreFileUnavailableException.class})
+    public ResponseEntity<Map<String, Object>> handlePrintSetPlanning(RuntimeException ex) {
+        log.warn("Zestaw do druku odrzucony (422): {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(errorBody(ex.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception ex) {
         // A 500 with no log was unreadable in production (US-7.11 debugging); every unexpected
