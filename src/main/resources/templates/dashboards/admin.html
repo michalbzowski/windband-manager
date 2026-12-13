@@ -7,8 +7,7 @@
 
 <main class="container" id="content">
     <div id="admin-dashboards-content">
-        <h2>📊 Zarządzanie dashboardami</h2>
-        <p>Synchronizuj dashboardy z Superset i przypisuj je do zespołów.</p>
+        <nav th:replace="~{fragments/page-header :: page-header-v2a(@{/dashboards}, 'Powrót do dashboardów', 'Zarządzanie dashboardami', 'Synchronizuj dashboardy z Superset i przypisuj je do zespołów.', null, null, null, null, null)}"></nav>
 
         <!-- Sync result notification -->
         <div id="sync-result">

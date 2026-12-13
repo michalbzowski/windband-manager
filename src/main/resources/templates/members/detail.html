@@ -9,12 +9,9 @@
         <header th:replace="~{fragments/layout :: dashboard-header}"></header>
 
     <div id="member-detail-content" th:fragment="member-detail-content">
+        <nav th:replace="~{fragments/page-header :: page-header-v2a(@{/members}, 'Powrót do listy członków', 'Szczegóły członka', ${member.firstName + ' ' + member.lastName}, null, null, null, null, null)}"></nav>
         <!-- Header with back link and edit button -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-            <div>
-                <a th:href="@{/members}" hx-target="#content" hx-swap="innerHTML transition:true"
-                   class="secondary outline" style="padding:0.3rem 0.6rem; font-size:0.85rem;">← Powrót do listy</a>
-            </div>
             <div style="display:flex; gap:0.5rem;">
                 <button class="outline small"
                         th:hx-get="@{/members/{id}/edit(id=${member.id})}"

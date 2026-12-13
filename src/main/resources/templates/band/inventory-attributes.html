@@ -6,7 +6,7 @@
 <div th:replace="~{fragments/layout :: dialogs}"></div>
 
     <main class="container" id="content">
-        <h2>🏷️ Atrybuty</h2>
+        <nav th:replace="~{fragments/page-header :: page-header-v2a(@{/band}, 'Powrót do inwentarza', 'Atrybuty', 'Atrybuty inwentarza: ubrania, instrumenty i zamówienia.', null, null, null, null, null)}"></nav>
 
         <div th:replace="~{fragments/inventory-frozen :: frozen-banner}"></div>
 
@@ -44,9 +44,9 @@
                 </thead>
                 <tbody>
                     <tr th:each="attrDef : ${uniformAttributeDefs}">
-                        <td data-label="Nazwa" th:text="${attrDef.name()}">Nazwa</td>
+                        <td data-label="Nazwa" th:text="${attrDef.name}">Nazwa</td>
                         <td data-label="Typ">
-                            <span th:switch="${attrDef.type()}">
+                            <span th:switch="${attrDef.dataType}">
                                 <span th:case="'BOOLEAN'">Tak/Nie</span>
                                 <span th:case="'NUMBER'">Liczba</span>
                                 <span th:case="'SELECT'">Wybór</span>
@@ -55,16 +55,16 @@
                                 <span th:case="*">Tekst</span>
                             </span>
                         </td>
-                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required()} ? '✅' : '❌'">Wymagany</td>
-                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder()}">0</td>
-                        <td data-label="Opcje" th:text="${attrDef.options() != null and !attrDef.options().isEmpty()} ? ${#strings.abbreviate(attrDef.options(), 40)} : '-'">Opcje</td>
+                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required} ? '✅' : '❌'">Wymagany</td>
+                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder}">0</td>
+                        <td data-label="Opcje" th:text="${attrDef.options != null and !attrDef.options.isEmpty()} ? ${#strings.abbreviate(attrDef.options, 40)} : '-'">Opcje</td>
                         <td>
                             <button class="outline small"
-                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id()},type='UNIFORM')}"
+                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id},type='UNIFORM')}"
                                     hx-target="body"
                                     hx-swap="innerHTML">Edytuj</button>
                             <button class="outline small secondary"
-                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id()},type='UNIFORM')}"
+                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id},type='UNIFORM')}"
                                     hx-confirm="Czy na pewno chcesz usunąć ten atrybut?"
                                     hx-on::after-request="if (event.detail.successful) window.location.reload()">Usuń</button>
                         </td>
@@ -98,9 +98,9 @@
                 </thead>
                 <tbody>
                     <tr th:each="attrDef : ${instrumentAttributeDefs}">
-                        <td data-label="Nazwa" th:text="${attrDef.name()}">Nazwa</td>
+                        <td data-label="Nazwa" th:text="${attrDef.name}">Nazwa</td>
                         <td data-label="Typ">
-                            <span th:switch="${attrDef.type()}">
+                            <span th:switch="${attrDef.dataType}">
                                 <span th:case="'BOOLEAN'">Tak/Nie</span>
                                 <span th:case="'NUMBER'">Liczba</span>
                                 <span th:case="'SELECT'">Wybór</span>
@@ -109,16 +109,16 @@
                                 <span th:case="*">Tekst</span>
                             </span>
                         </td>
-                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required()} ? '✅' : '❌'">Wymagany</td>
-                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder()}">0</td>
-                        <td data-label="Opcje" th:text="${attrDef.options() != null and !attrDef.options().isEmpty()} ? ${#strings.abbreviate(attrDef.options(), 40)} : '-'">Opcje</td>
+                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required} ? '✅' : '❌'">Wymagany</td>
+                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder}">0</td>
+                        <td data-label="Opcje" th:text="${attrDef.options != null and !attrDef.options.isEmpty()} ? ${#strings.abbreviate(attrDef.options, 40)} : '-'">Opcje</td>
                         <td>
                             <button class="outline small"
-                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id()},type='INSTRUMENT')}"
+                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id},type='INSTRUMENT')}"
                                     hx-target="body"
                                     hx-swap="innerHTML">Edytuj</button>
                             <button class="outline small secondary"
-                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id()},type='INSTRUMENT')}"
+                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id},type='INSTRUMENT')}"
                                     hx-confirm="Czy na pewno chcesz usunąć ten atrybut?"
                                     hx-on::after-request="if (event.detail.successful) window.location.reload()">Usuń</button>
                         </td>
@@ -152,9 +152,9 @@
                 </thead>
                 <tbody>
                     <tr th:each="attrDef : ${orderAttributeDefs}">
-                        <td data-label="Nazwa" th:text="${attrDef.name()}">Nazwa</td>
+                        <td data-label="Nazwa" th:text="${attrDef.name}">Nazwa</td>
                         <td data-label="Typ">
-                            <span th:switch="${attrDef.type()}">
+                            <span th:switch="${attrDef.dataType}">
                                 <span th:case="'BOOLEAN'">Tak/Nie</span>
                                 <span th:case="'NUMBER'">Liczba</span>
                                 <span th:case="'SELECT'">Wybór</span>
@@ -163,16 +163,16 @@
                                 <span th:case="*">Tekst</span>
                             </span>
                         </td>
-                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required()} ? '✅' : '❌'">Wymagany</td>
-                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder()}">0</td>
-                        <td data-label="Opcje" th:text="${attrDef.options() != null and !attrDef.options().isEmpty()} ? ${#strings.abbreviate(attrDef.options(), 40)} : '-'">Opcje</td>
+                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required} ? '✅' : '❌'">Wymagany</td>
+                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder}">0</td>
+                        <td data-label="Opcje" th:text="${attrDef.options != null and !attrDef.options.isEmpty()} ? ${#strings.abbreviate(attrDef.options, 40)} : '-'">Opcje</td>
                         <td>
                             <button class="outline small"
-                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id()},type='ORDER')}"
+                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id},type='ORDER')}"
                                     hx-target="body"
                                     hx-swap="innerHTML">Edytuj</button>
                             <button class="outline small secondary"
-                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id()},type='ORDER')}"
+                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id},type='ORDER')}"
                                     hx-confirm="Czy na pewno chcesz usunąć ten atrybut?"
                                     hx-on::after-request="if (event.detail.successful) window.location.reload()">Usuń</button>
                         </td>
@@ -206,9 +206,9 @@
                 </thead>
                 <tbody>
                     <tr th:each="attrDef : ${awardAttributeDefs}">
-                        <td data-label="Nazwa" th:text="${attrDef.name()}">Nazwa</td>
+                        <td data-label="Nazwa" th:text="${attrDef.name}">Nazwa</td>
                         <td data-label="Typ">
-                            <span th:switch="${attrDef.type()}">
+                            <span th:switch="${attrDef.dataType}">
                                 <span th:case="'BOOLEAN'">Tak/Nie</span>
                                 <span th:case="'NUMBER'">Liczba</span>
                                 <span th:case="'SELECT'">Wybór</span>
@@ -217,16 +217,16 @@
                                 <span th:case="*">Tekst</span>
                             </span>
                         </td>
-                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required()} ? '✅' : '❌'">Wymagany</td>
-                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder()}">0</td>
-                        <td data-label="Opcje" th:text="${attrDef.options() != null and !attrDef.options().isEmpty()} ? ${#strings.abbreviate(attrDef.options(), 40)} : '-'">Opcje</td>
+                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required} ? '✅' : '❌'">Wymagany</td>
+                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder}">0</td>
+                        <td data-label="Opcje" th:text="${attrDef.options != null and !attrDef.options.isEmpty()} ? ${#strings.abbreviate(attrDef.options, 40)} : '-'">Opcje</td>
                         <td>
                             <button class="outline small"
-                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id()},type='AWARD')}"
+                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id},type='AWARD')}"
                                     hx-target="body"
                                     hx-swap="innerHTML">Edytuj</button>
                             <button class="outline small secondary"
-                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id()},type='AWARD')}"
+                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id},type='AWARD')}"
                                     hx-confirm="Czy na pewno chcesz usunąć ten atrybut?"
                                     hx-on::after-request="if (event.detail.successful) window.location.reload()">Usuń</button>
                         </td>
@@ -260,9 +260,9 @@
                 </thead>
                 <tbody>
                     <tr th:each="attrDef : ${memberAttributeDefs}">
-                        <td data-label="Nazwa" th:text="${attrDef.name()}">Nazwa</td>
+                        <td data-label="Nazwa" th:text="${attrDef.name}">Nazwa</td>
                         <td data-label="Typ">
-                            <span th:switch="${attrDef.type()}">
+                            <span th:switch="${attrDef.dataType}">
                                 <span th:case="'BOOLEAN'">Tak/Nie</span>
                                 <span th:case="'NUMBER'">Liczba</span>
                                 <span th:case="'SELECT'">Wybór</span>
@@ -271,16 +271,16 @@
                                 <span th:case="*">Tekst</span>
                             </span>
                         </td>
-                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required()} ? '✅' : '❌'">Wymagany</td>
-                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder()}">0</td>
-                        <td data-label="Opcje" th:text="${attrDef.options() != null and !attrDef.options().isEmpty()} ? ${#strings.abbreviate(attrDef.options(), 40)} : '-'">Opcje</td>
+                        <td data-label="Wymagany" style="text-align:center;" th:text="${attrDef.required} ? '✅' : '❌'">Wymagany</td>
+                        <td data-label="Kolejność" style="text-align:center;" th:text="${attrDef.displayOrder}">0</td>
+                        <td data-label="Opcje" th:text="${attrDef.options != null and !attrDef.options.isEmpty()} ? ${#strings.abbreviate(attrDef.options, 40)} : '-'">Opcje</td>
                         <td>
                             <button class="outline small"
-                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id()},type='MEMBER')}"
+                                    th:hx-get="@{/band/inventory-attributes/{id}/edit(id=${attrDef.id},type='MEMBER')}"
                                     hx-target="body"
                                     hx-swap="innerHTML">Edytuj</button>
                             <button class="outline small secondary"
-                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id()},type='MEMBER')}"
+                                    th:hx-delete="@{/band/inventory-attributes/{id}(id=${attrDef.id},type='MEMBER')}"
                                     hx-confirm="Czy na pewno chcesz usunąć ten atrybut?"
                                     hx-on::after-request="if (event.detail.successful) window.location.reload()">Usuń</button>
                         </td>

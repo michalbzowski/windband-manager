@@ -4692,3 +4692,25 @@ button.secondary.danger:focus-visible {
         flex: 1 1 100%;
     }
 }
+
+/* #369 — opis funkcji widoku w ujednoliczonym nagłówku (page-header v2) */
+.page-header {
+    flex-wrap: wrap;
+}
+
+.page-header-desc {
+    flex: 0 0 100%;
+    margin: 0.25rem 0 0;
+    padding-top: 2px;
+    border-top: 1px solid var(--pico-muted-border-color);
+    font-size: 0.85rem;
+    line-height: 1.35;
+    color: var(--pico-muted-color);
+    white-space: normal;
+}
+
+/* #369 — widzielna etykieta linku wstecz w barze p.nagłówka (v2a backLabel) */
+.detail-back-link .header-back-label {
+    margin-left: 0.4rem;
+    font-size: 0.9em;
+}

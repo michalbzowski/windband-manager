@@ -199,5 +199,104 @@
 
 </nav>
 
+
+<!-- ════════════════════════════════════════════════════
+     #369 — warianty V2: jak A/C + parametr `description` (opis funkcji,
+     pojedynczy akapit pod tytułem). Warianty A/B/C zostają bez zmian
+     dla widoków wcześniej migrowanych.
+     ════════════════════════════════════════════════════ -->
+<nav class="detail-actions-bar page-header"
+     role="navigation"
+     aria-label="Nagłówek widoku"
+     th:fragment="page-header-v2a(backUrl, backLabel, title, description, editLabel, editUrl, editId, deleteLabel, deleteUrl)"
+     data-page-header="v1"
+     data-detail-bar="true">
+
+    <a class="detail-back-link"
+       th:if="${backUrl != null}"
+       th:href="${backUrl}"
+       th:title="${backLabel != null ? backLabel : 'Powrót'}"
+       th:aria-label="${backLabel != null ? backLabel : 'Powrót'}"
+       data-detail-action="back">
+        <th:block th:insert="~{fragments/icons :: back}"></th:block>
+        <span class="header-back-label"
+              th:if="${backLabel != null and !#strings.isEmpty(backLabel)}"
+              th:text="${backLabel}"></span>
+    </a>
+
+    <h2 class="detail-title" th:text="${title}" th:title="${title}">Tytuł</h2>
+
+    <!-- opis funkcji widoku (jedna linia, mute) -->
+    <p class="page-header-desc"
+       th:if="${description != null and !#strings.isEmpty(description)}"
+       th:text="${description}"></p>
+
+    <a class="ph-primary-action"
+       th:if="${editLabel != null and editUrl != null}"
+       th:href="${editUrl}"
+       th:id="${editId}">
+        <span th:text="${editLabel}">Edytuj</span>
+    </a>
+
+    <th:block th:if="${deleteLabel != null}">
+        <span class="overflow-wrap">
+            <button type="button" class="icon-btn"
+                    title="Więcej akcji" aria-label="Więcej akcji"
+                    aria-haspopup="menu" aria-expanded="false"
+                    data-detail-action="toggle-more">
+                <th:block th:insert="~{fragments/icons :: dots}"></th:block>
+            </button>
+            <div class="overflow-menu" role="menu" aria-label="Więcej akcji…">
+                <button type="button" class="overflow-item danger"
+                        role="menuitem"
+                        th:href="${deleteUrl}"
+                        th:id="${deleteId}">
+                    <th:block th:insert="~{fragments/icons :: trash}"></th:block>
+                    <span th:text="${deleteLabel}">Usuń</span>
+                </button>
+            </div>
+        </span>
+    </th:block>
+
+</nav>
+
+<nav class="detail-actions-bar page-header"
+     role="navigation"
+     aria-label="Nagłówek widoku"
+     th:fragment="page-header-v2c(backUrl, title, description, cancelLabel, cancelUrl)"
+     data-page-header="v1"
+     data-form-bar="true">
+
+    <a class="detail-back-link"
+       th:if="${backUrl != null}"
+       th:href="${backUrl}"
+       title="Powrót" aria-label="Powrót"
+       data-detail-action="back">
+        <th:block th:insert="~{fragments/icons :: back}"></th:block>
+    </a>
+
+    <!-- ikona trybu tworzenia/edycji (Nowy/Nowa/Nowe → plus, Edytuj → ołówek) -->
+    <th:block th:if="${title != null and (title.startsWith('Nowy') or title.startsWith('Nowa') or title.startsWith('Nowe'))}">
+        <th:block th:insert="~{fragments/icons :: plus}"></th:block>
+    </th:block>
+    <th:block th:if="${title != null and title.startsWith('Edytuj')}">
+        <th:block th:insert="~{fragments/icons :: edit}"></th:block>
+    </th:block>
+
+    <h2 class="detail-title" th:text="${title}" th:title="${title}">Tytuł</h2>
+
+    <p class="page-header-desc"
+       th:if="${description != null and !#strings.isEmpty(description)}"
+       th:text="${description}"></p>
+
+    <a class="ph-secondary-action"
+       th:if="${cancelLabel != null and cancelUrl != null}"
+       th:href="${cancelUrl}"
+       data-detail-action="cancel">
+        <span th:text="${cancelLabel}">Anuluj</span>
+    </a>
+
+</nav>
+
 </body>
 </html>

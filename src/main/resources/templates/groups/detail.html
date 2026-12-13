@@ -11,13 +11,9 @@
         <header th:replace="~{fragments/layout :: dashboard-header}"></header>
 
     <div id="groups-content" th:data-group-id="${group.id}" th:fragment="group-detail-content">
-        <h2>🎼 <span th:text="${group.name}">Sekcja dęta</span></h2>
+        <nav th:replace="~{fragments/page-header :: page-header-v2a(@{/groups}, 'Powrót do listy grup', 'Szczegóły grupy', ${group.name}, null, null, null, null, null)}"></nav>
 
         <article>
-            <header>
-                <strong>Grupa: </strong>
-                <span th:text="${group.name}">Sekcja dęta</span>
-            </header>
             <p th:if="${group.description}" th:text="${group.description}">Opis grupy</p>
             <p><small th:text="'Liczba członeków: ' + ${group.memberCount}">Liczba: 5</small></p>
         </article>
