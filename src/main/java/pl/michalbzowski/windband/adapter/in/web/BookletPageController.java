@@ -29,6 +29,7 @@ import pl.michalbzowski.windband.application.query.instrument.TagSuggestionQuery
 import pl.michalbzowski.windband.domain.booklet.Booklet;
 import pl.michalbzowski.windband.domain.composition.Composition;
 import pl.michalbzowski.windband.domain.member.Instrument;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 /**
  * Admin UI for booklets (Książeczki) — a single screen per band under
@@ -401,9 +402,13 @@ public class BookletPageController {
     }
 
     private void requireBandAccess(OidcUser oidcUser, Long bandId) {
-        if (!(oidcUser instanceof WindbandOidcUser wu) || !wu.belongsToTeam(bandId)) {
-            throw new IllegalStateException("Użytkownik nie ma dostępu do zespołu o ID: " + bandId);
+        if (oidcUser instanceof WindbandOidcUser wu && wu.belongsToTeam(bandId)) {
+            return;
         }
+        // #352: odmowa dostępu do obcego zespołu to 403 (CrossTeamAccessDeniedException),
+        // nie 409 — IllegalStateException sygnalizuje kolizję stanu, nie brak uprawnień.
+        Long active = oidcUser instanceof WindbandOidcUser wu ? wu.getActiveTeamId() : null;
+        throw new CrossTeamAccessDeniedException(bandId, active);
     }
 
     // ── View contracts (flat, template-friendly; no lazy domain leaks) ───────────────────

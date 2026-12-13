@@ -17,6 +17,7 @@ import pl.michalbzowski.windband.adapter.in.security.WindbandOidcUser;
 import pl.michalbzowski.windband.application.query.scoreanalysis.AiVerifyReportDto;
 import pl.michalbzowski.windband.application.query.scoreanalysis.AiVerifyReportQueryService;
 import pl.michalbzowski.windband.application.query.scoreanalysis.ProposalsPreviewDto;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 /**
  * Flagged feature M1 — view controller: flag off → 404 (invisible surface), band guard,
@@ -52,13 +53,13 @@ class AiVerifyReportPageControllerTest {
     }
 
     @Test
-    @DisplayName("flaga ON + użytkownik spoza zespołu → odmowa (ISE → 409 wg GlobalExceptionHandler)")
+    @DisplayName("flaga ON + użytkownik spoza zespołu → odmowa (CrossTeamAccessDeniedException → 403 wg GlobalExceptionHandler)")
     void bandGuardDeniesOutsider() {
         when(outsider.belongsToTeam(BAND)).thenReturn(false);
 
         assertThatThrownBy(() -> enabled().verifyAi(BAND, COMPOSITION, outsider, mock(Model.class)))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("dostępu");
+                .isInstanceOf(CrossTeamAccessDeniedException.class)
+                .hasMessageContaining("not accessible");
     }
 
     @Test

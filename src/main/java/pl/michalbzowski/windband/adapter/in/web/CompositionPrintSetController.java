@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 
 import pl.michalbzowski.windband.adapter.in.security.WindbandOidcUser;
 import pl.michalbzowski.windband.application.query.printset.PrintSetQueryService;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 /**
  * 2026-12-zestaw-druku — endpoint pobrania zestawu PDF ("Przygotuj do druku zestaw dla książki"):
@@ -41,8 +42,12 @@ public class CompositionPrintSetController {
     }
 
     private void requireBandAccess(OidcUser oidcUser, Long bandId) {
-        if (!(oidcUser instanceof WindbandOidcUser wu) || !wu.belongsToTeam(bandId)) {
-            throw new IllegalStateException("Użytkownik nie ma dostępu do zespołu o ID: " + bandId);
+        if (oidcUser instanceof WindbandOidcUser wu && wu.belongsToTeam(bandId)) {
+            return;
         }
+        // #352: odmowa dostępu do obcego zespołu to 403 (CrossTeamAccessDeniedException),
+        // nie 409 — IllegalStateException sygnalizuje kolizję stanu, nie brak uprawnień.
+        Long active = oidcUser instanceof WindbandOidcUser wu ? wu.getActiveTeamId() : null;
+        throw new CrossTeamAccessDeniedException(bandId, active);
     }
 }

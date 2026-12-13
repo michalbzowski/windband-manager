@@ -31,6 +31,7 @@ import pl.michalbzowski.windband.application.query.instrument.InstrumentQuerySer
 import pl.michalbzowski.windband.application.query.scoreanalysis.ScoreAnalysisQueryService;
 import pl.michalbzowski.windband.domain.composition.Composition;
 import pl.michalbzowski.windband.domain.composition.CompositionStatus;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 @Controller
 @RequestMapping("/bands/{bandId}/compositions")
@@ -391,8 +392,12 @@ public class CompositionPageController {
     }
 
     private void requireBandAccess(OidcUser oidcUser, Long bandId) {
-        if (!(oidcUser instanceof WindbandOidcUser wu) || !wu.belongsToTeam(bandId)) {
-            throw new IllegalStateException("Użytkownik nie ma dostępu do zespołu o ID: " + bandId);
+        if (oidcUser instanceof WindbandOidcUser wu && wu.belongsToTeam(bandId)) {
+            return;
         }
+        // #352: odmowa dostępu do obcego zespołu to 403 (CrossTeamAccessDeniedException),
+        // nie 409 — IllegalStateException sygnalizuje kolizję stanu, nie brak uprawnień.
+        Long active = oidcUser instanceof WindbandOidcUser wu ? wu.getActiveTeamId() : null;
+        throw new CrossTeamAccessDeniedException(bandId, active);
     }
 }

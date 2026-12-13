@@ -10,6 +10,7 @@ import pl.michalbzowski.windband.application.query.composition.CompositionQueryS
 import pl.michalbzowski.windband.application.query.composition.ScoreFileListQueryService;
 import pl.michalbzowski.windband.application.query.instrument.InstrumentQueryService;
 import pl.michalbzowski.windband.application.query.scoreanalysis.ScoreAnalysisQueryService;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 import java.util.List;
 
@@ -76,14 +77,14 @@ class AddPartEndpointTest {
 
     @Test
     void addPart_rejectsForeignBandUser() {
-        // band-2 user tries /bands/1/compositions/42/parts — requireBandAccess throws 409.
+        // band-2 user tries /bands/1/compositions/42/parts — requireBandAccess rzuca CrossTeamAccessDeniedException (403, #352).
         var cmd = new AddPartCommand();
         cmd.setInstrumentId(7L);
         cmd.setRole("Partytura");
         cmd.setPageFrom(1);
         cmd.setPageTo(22);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(CrossTeamAccessDeniedException.class, () ->
                 controller.addPart(1L, 42L, band2User, cmd, noError()));
 
         // No row must be persisted.
@@ -130,7 +131,7 @@ class AddPartEndpointTest {
         cmd.setPageFrom(3);
         cmd.setPageTo(8);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(CrossTeamAccessDeniedException.class, () ->
                 controller.updatePart(1L, 42L, 7L, band2User, cmd, noError()));
 
         verify(commandService, never()).updatePart(org.mockito.ArgumentMatchers.any(),

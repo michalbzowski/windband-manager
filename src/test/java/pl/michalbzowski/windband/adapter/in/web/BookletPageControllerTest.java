@@ -12,6 +12,7 @@ import pl.michalbzowski.windband.application.query.booklet.BookletQueryService;
 import pl.michalbzowski.windband.application.query.booklet.BookletResolutionQueryService;
 import pl.michalbzowski.windband.application.query.composition.CompositionQueryService;
 import pl.michalbzowski.windband.application.query.instrument.TagSuggestionQueryService;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 import java.util.List;
 
@@ -76,16 +77,16 @@ class BookletPageControllerTest {
     @Test
     void foreignBandFailsClosedBeforeAnyServiceIsRead() {
         assertThatThrownBy(() -> controller.page(1L, band2Admin, model))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("dostępu do zespołu");
+                .isInstanceOf(CrossTeamAccessDeniedException.class)
+                .hasMessageContaining("not accessible");
         verifyNoInteractions(queryService, compositionService, tagSuggestions);
     }
 
     @Test
     void foreignBandCannotCreateABooklet() {
         assertThatThrownBy(() -> controller.create(1L, band2Admin, "Nowa", 210, 297, model))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("dostępu do zespołu");
+                .isInstanceOf(CrossTeamAccessDeniedException.class)
+                .hasMessageContaining("not accessible");
         verifyNoInteractions(commandService);
     }
 
