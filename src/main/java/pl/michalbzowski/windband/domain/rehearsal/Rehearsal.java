@@ -31,6 +31,9 @@ public class Rehearsal {
 
     private String location;
 
+    /** Opcjonalna nazwa próby (np. tematyka); null = bez nazwy. */
+    private String title;
+
     private String notes;
 
     @OneToMany(mappedBy = "rehearsal", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
@@ -66,6 +69,11 @@ public class Rehearsal {
 
     public void updateNotes(String notes) {
         this.notes = notes;
+    }
+
+    /** Ustawia (albo czyści przy null) opcjonalną nazwę próby. */
+    public void updateTitle(String title) {
+        this.title = title;
     }
 
     public void recordAttendance(Member member, AttendanceStatus status) {

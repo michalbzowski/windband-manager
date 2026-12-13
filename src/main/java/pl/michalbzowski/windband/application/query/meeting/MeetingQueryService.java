@@ -34,7 +34,7 @@ public class MeetingQueryService {
             items.add(new UpcomingItemDto(
                     "REHEARSAL",
                     r.getId(),
-                    "Próba",
+                    r.getTitle() == null ? "Próba" : r.getTitle(),
                     rehearsalSubtitle(r, present, total),
                     r.getDate(),
                     r.getStartTime(),
@@ -106,7 +106,7 @@ public class MeetingQueryService {
             items.add(new UpcomingItemDto(
                     "REHEARSAL",
                     r.getId(),
-                    "Próba",
+                    r.getTitle() == null ? "Próba" : r.getTitle(),
                     rehearsalSubtitle(r, present, total),
                     r.getDate(),
                     r.getStartTime(),
