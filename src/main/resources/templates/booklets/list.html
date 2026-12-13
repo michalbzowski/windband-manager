@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pl" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Książeczki')}"></head>
+<body class="dashboard-page">
+
+<div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <div id="booklets-content">
+            <nav th:replace="~{fragments/page-header :: page-header-b(
+                                @{/bands/__${bandId}__/compositions(bandId=${bandId})}, 'Książeczki',
+                                null, null,
+                                null, null, '#booklets-content',
+                                null, null, null, null)}"></nav>
+
+            <p class="muted" style="font-size: 0.92rem; margin: 0.75rem 0 1rem;">
+                Książeczki A–F to karty utworów przygotowane do druku i wydruku w booklecie.
+                Poniżej zarządzasz składem każdej książki (utwory, role głosów), kolejnością druku
+                oraz zgodnością głosów — komórki z „wieloma pasującymi” lub wyraźnym odpoczynkiem
+                rozstrzygniesz ręcznie jednym wyborem.
+            </p>
+
+            <style>
+                .booklet-chip { display:inline-block; padding:0.15rem 0.6rem; border-radius:999px; font-size:0.85rem; border:1px solid transparent; }
+                .b-ok    { background:#d4f3dd; border-color:#a7e0b4; color:#12572c; }
+                .b-info  { background:#dbeafe; border-color:#9ec5f5; color:#123a6d; }
+                .b-warn  { background:#fdf2c8; border-color:#eed07a; color:#6b4e0a; }
+                .b-muted { background:var(--pico-muted-background, #ececef); border-color:var(--pico-muted-border-color, #d9d9de); color:var(--pico-muted-color, #5f5f68); }
+                .cell-form { display:inline-flex; align-items:center; gap:0.4rem; flex-wrap:wrap; }
+                .cell-form select { max-width:170px; font-size:0.85rem; }
+                .move-btn { padding:0 0.45rem; line-height:1.6; }
+            </style>
+
+            <div th:if="${error != null}" class="alert alert-error" id="booklets-form-errors"
+                 role="alert" aria-live="polite">
+                <p th:text="${error}">Błąd</p>
+            </div>
+            <div th:if="${success != null}" style="background:#d4edda; border:1px solid #c3e6cb; border-radius:8px; padding:0.75rem 1rem;"
+                 id="booklets-success" role="status" aria-live="polite">
+                <p th:text="${success}">Zapisano</p>
+            </div>
+
+            <!-- ══ Empty state ══ -->
+            <article th:if="${#lists.isEmpty(sections)}" id="booklets-empty">
+                <h3 style="margin-bottom:0.5rem;">Nie ma jeszcze żadnej książeczki</h3>
+                <p class="muted">Utwórz pierwszą kartę bookletu formularzem poniżej — nada jej nazwę (np. „A”)
+                   i wymiary w mm (np. 210 × 297 = format A4), a potem dodasz do niej utwory i role głosów.</p>
+            </article>
+
+            <!-- ══ Booklet sections ══ -->
+            <div th:each="s : ${sections}" th:id="'booklet-' + ${s.id}">
+                <h3 style="margin:1.5rem 0 0.25rem;" th:text="${s.name}">Książeczka A</h3>
+                <p class="muted" style="font-size:0.88rem; margin-bottom:0.75rem;">
+                    Format:
+                    <span th:if="${s.widthMm > 0 and s.heightMm > 0}" th:text="${s.widthMm} + ' × ' + ${s.heightMm} + ' mm'">210 × 297 mm</span>
+                    <span th:unless="${s.widthMm > 0 and s.heightMm > 0}">nie określono (domyślny)</span>
+                </p>
+
+                <!-- Presentation edit -->
+                <details class="booklet-settings" style="margin-bottom:0.75rem;">
+                    <summary style="cursor:pointer; font-size:0.92rem;">✏️ Zmień nazwę / wymiary</summary>
+                    <form th:action="@{/bands/{bandId}/booklets/{id}/edit(bandId=${bandId}, id=${s.id})}"
+                          method="post" novalidate style="margin-top:0.5rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
+                        <label style="flex:1 1 180px;">
+                            Nazwa
+                            <input type="text" name="name" required autocomplete="off" th:value="${s.name}">
+                        </label>
+                        <label style="flex:0 1 120px;">
+                            Szerokość (mm)
+                            <input type="number" name="widthMm" min="10" max="297" step="1" th:value="${s.widthMm}">
+                        </label>
+                        <label style="flex:0 1 120px;">
+                            Wysokość (mm)
+                            <input type="number" name="heightMm" min="10" max="297" step="1" th:value="${s.heightMm}">
+                        </label>
+                        <button type="submit" class="secondary">Zapisz</button>
+                    </form>
+                </details>
+
+                <!-- Delete booklet -->
+                <form th:action="@{/bands/{bandId}/booklets/{id}/delete(bandId=${bandId}, id=${s.id})}"
+                      method="post" role="group" aria-label="Usuń książeczkę" style="margin-bottom:1rem;">
+                    <button type="submit" class="outline secondary"
+                            onclick="return confirm('Usunąć tę książeczkę wraz z jej utworami, rolami i decyzjami?')">
+                        🗑 Usuń książeczkę
+                    </button>
+                </form>
+
+                <!-- Works (print order) -->
+                <h4 style="margin:1.25rem 0 0.4rem;">Utwory w kolejności druku</h4>
+                <div th:if="${#lists.isEmpty(s.works)}" class="muted">
+                    <p style="font-size:0.9em;">Brak utworów w tej książeczce — dodaj pierwszy poniżej.</p>
+                </div>
+                <table role="grid" th:unless="${#lists.isEmpty(s.works)}" th:id="'booklet-works-' + ${s.id}">
+                    <thead>
+                        <tr><th style="width:2.5rem;">#</th><th>Utwór</th><th style="width:7rem;">Kolejność</th><th style="width:5rem;">Akcje</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="w, iterStat : ${s.works}" th:id="'work-' + ${w.id}">
+                    <td class="muted" th:text="${iterStat.count}">1</td>
+                            <td th:text="${w.title}">Tytuł</td>
+                            <td>
+                                <form th:if="${iterStat.count > 1}" th:action="@{/bands/{bandId}/booklets/{id}/compositions/{cid}/move(bandId=${bandId}, id=${s.id}, cid=${w.id})}"
+                                      method="post" role="group" aria-label="Przesuń utwór w górę">
+                                    <button type="submit" name="dir" value="up" class="outline move-btn" title="W górę">↑</button>
+                                </form>
+                                <form th:if="${iterStat.count < s.works.size()}" th:action="@{/bands/{bandId}/booklets/{id}/compositions/{cid}/move(bandId=${bandId}, id=${s.id}, cid=${w.id})}"
+                                      method="post" role="group" aria-label="Przesuń utwór w dół">
+                                    <button type="submit" name="dir" value="down" class="outline move-btn" title="W dół">↓</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form th:action="@{/bands/{bandId}/booklets/{id}/compositions/{cid}/remove(bandId=${bandId}, id=${s.id}, cid=${w.id})}"
+                                      method="post" role="group">
+                                    <button type="submit" class="outline small secondary">Usuń</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div th:id="'add-work-' + ${s.id}" style="margin-top:0.5rem;">
+                    <form th:if="${!#lists.isEmpty(s.availableWorks)}"
+                          th:action="@{/bands/{bandId}/booklets/{id}/compositions(bandId=${bandId}, id=${s.id})}"
+                          method="post" novalidate style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:flex-end;">
+                        <label style="flex:1 1 240px;">
+                            Dodaj utwór
+                            <select name="compositionId" required>
+                                <option th:each="o : ${s.availableWorks}" th:value="${o.id}" th:text="${o.label}">Tytuł</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="secondary">Dodaj do książeczki</button>
+                    </form>
+                    <p th:unless="${!#lists.isEmpty(s.availableWorks)}" class="muted" style="font-size:0.88rem;">
+                        Wszystkie utwory zespołu są już w tej książeczce.
+                    </p>
+                </div>
+
+                <!-- Voice roles -->
+                <h4 style="margin:1.25rem 0 0.4rem;">Role głosów w książeczce</h4>
+                <div th:if="${#lists.isEmpty(s.voiceRows)}" class="muted">
+                    <p style="font-size:0.9em;">Brak ról głosów — dodaj pierwszą poniżej (np. „Klarnet 1”).</p>
+                </div>
+                <table role="grid" th:unless="${#lists.isEmpty(s.voiceRows)}" th:id="'booklet-roles-' + ${s.id}">
+                    <thead>
+                        <tr><th style="width:2.5rem;">#</th><th>Rola głosu</th><th style="width:7rem;">Kolejność</th><th style="width:5rem;">Akcje</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="v, roleStat : ${s.voiceRows}" th:id="'role-' + ${v.id}">
+                            <td class="muted" th:text="${roleStat.count}">1</td>
+                            <td th:text="${v.name}">Klarnet 1</td>
+                            <td>
+                                <form th:if="${roleStat.count > 1}" th:action="@{/bands/{bandId}/booklets/{id}/instruments/{iid}/move(bandId=${bandId}, id=${s.id}, iid=${v.id})}"
+                                      method="post" role="group">
+                                    <button type="submit" name="dir" value="up" class="outline move-btn" title="W górę">↑</button>
+                                </form>
+                                <form th:if="${roleStat.count < s.voiceRows.size()}" th:action="@{/bands/{bandId}/booklets/{id}/instruments/{iid}/move(bandId=${bandId}, id=${s.id}, iid=${v.id})}"
+                                      method="post" role="group">
+                                    <button type="submit" name="dir" value="down" class="outline move-btn" title="W dół">↓</button>
+                                </form>
+                            </td>
+                            <td>
+                                <form th:action="@{/bands/{bandId}/booklets/{id}/instruments/{iid}/remove(bandId=${bandId}, id=${s.id}, iid=${v.id})}"
+                                      method="post" role="group">
+                                    <button type="submit" class="outline small secondary">Usuń</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div th:id="'add-role-' + ${s.id}" style="margin-top:0.5rem;">
+                    <form th:if="${!#lists.isEmpty(s.availableVoiceRoles)}"
+                          th:action="@{/bands/{bandId}/booklets/{id}/instruments(bandId=${bandId}, id=${s.id})}"
+                          method="post" novalidate style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:flex-end;">
+                        <label style="flex:1 1 240px;">
+                            Dodaj rolę głosu
+                            <select name="instrumentId" required>
+                                <option th:each="o : ${s.availableVoiceRoles}" th:value="${o.id}" th:text="${o.label}">Klarnet</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="secondary">Dodaj do książeczki</button>
+                    </form>
+                    <p th:unless="${!#lists.isEmpty(s.availableVoiceRoles)}" class="muted" style="font-size:0.88rem;">
+                        Wszystkie role głosów zespołu są już w tej książeczce.
+                    </p>
+                </div>
+
+                <!-- Compliance matrix -->
+                <h4 style="margin:1.25rem 0 0.4rem;" th:id="'matrix-heading-' + ${s.id}">Zgodność głosów (utwór × role)</h4>
+                <p class="muted" style="font-size:0.85rem; margin-bottom:0.5rem;">
+                    Wymagany głos w utworze vs. role w książeczce — kolorowe etykiety stanów,
+                    a przy „wielu pasujących” wybór konkretnej strony.
+                </p>
+                <table role="grid" th:if="${!#lists.isEmpty(s.works) and !#lists.isEmpty(s.voiceRows)}" th:id="'matrix-' + ${s.id}">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="muted">Głos ↓</th>
+                            <th scope="col" th:each="w : ${s.works}" style="min-width:9rem;">
+                                <span th:text="${w.title}">Tytuł</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="v : ${s.voiceRows}">
+                            <th scope="row" th:text="${v.name}" style="text-align:left;">Klarnet 1</th>
+                            <td th:each="c : ${v.cells}">
+                                <!-- MATCHED -->
+                                <span th:if="${c.stateKey == 'matched'}" class="booklet-chip b-ok">
+                                    ✓ <span th:if="${c.resolvedRole != null}" th:text="${c.resolvedRole}">głos</span>
+                                </span>
+                                <!-- OVERRIDDEN -->
+                                <div th:if="${c.stateKey == 'overridden'}" class="cell-form">
+                                    <span class="booklet-chip b-info">
+                                        ▸ <span th:if="${c.resolvedRole != null}" th:text="${c.resolvedRole}">głos</span> (ręcznie)
+                                    </span>
+                                    <form th:action="@{/bands/{bandId}/booklets/{bid}/decisions/clear(bandId=${bandId}, bid=${s.id})}"
+                                          method="post" style="display:inline-flex; gap:0.35rem;">
+                                        <input type="hidden" name="compositionId" th:value="${c.compositionId}">
+                                        <input type="hidden" name="instrumentId" th:value="${v.id}">
+                                        <button type="submit" class="outline small" title="Usuń ręczną decyzję">✕</button>
+                                    </form>
+                                </div>
+                                <!-- AMBIGUOUS / REST — manual decision -->
+                                <form th:if="${c.decidable}"
+                                      th:action="@{/bands/{bandId}/booklets/{bid}/decisions(bandId=${bandId}, bid=${s.id})}"
+                                      method="post" class="cell-form">
+                                    <select name="partId" required th:id="'decision-' + ${c.compositionIndex} + '-' + ${v.id}">
+                                        <option value="0">— brak głosu w utworze —</option>
+                                        <option th:each="opt : ${c.options}"
+                                                th:value="${opt.id}" th:text="${opt.label}"
+                                                th:selected="${c.selectedPartId != null and c.selectedPartId == opt.id}">Głos</option>
+                                    </select>
+                                    <input type="hidden" name="compositionId" th:value="${c.compositionId}">
+                                    <input type="hidden" name="instrumentId" th:value="${v.id}">
+                                    <button type="submit" class="secondary small">Zapisz</button>
+                                </form>
+                                <!-- chip for non-decidable states -->
+                                <span th:if="${c.stateKey == 'missing' or c.stateKey == 'rest'}"
+                                      class="booklet-chip"
+                                      th:classappend="'b-' + ${c.tone}"
+                                      th:text="${c.labelPl}">Stan</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p th:if="${#lists.isEmpty(s.works) or #lists.isEmpty(s.voiceRows)}" class="muted" style="font-size:0.88rem;">
+                    Macierz zgodności pojawi się, gdy w książeczce będą i utwory, i role głosów.
+                </p>
+                <hr style="margin:1.5rem 0 0; border:none; border-top:1px solid var(--pico-muted-border-color,#e3e3e8);">
+            </div>
+
+            <!-- ══ Create a booklet ══ -->
+            <h3 style="margin:2rem 0 0.5rem;" id="create-booklet-heading">Utwórz nową książeczkę</h3>
+            <form id="create-booklet-form" th:action="@{/bands/{bandId}/booklets(bandId=${bandId})}" method="post" novalidate>
+                <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
+                    <label style="flex:1 1 200px;">
+                        Nazwa (np. A, B, „Rezerwowa”) *
+                        <input type="text" name="name" id="booklet-name" required autocomplete="off" placeholder="A">
+                    </label>
+                    <label style="flex:0 1 130px;">
+                        Szerokość (mm)
+                        <input type="number" name="widthMm" id="booklet-width" min="10" max="297" step="1" placeholder="210">
+                    </label>
+                    <label style="flex:0 1 130px;">
+                        Wysokość (mm)
+                        <input type="number" name="heightMm" id="booklet-height" min="10" max="297" step="1" placeholder="297">
+                    </label>
+                </div>
+                <p class="muted" style="font-size:0.85rem; margin-top:0.4rem;">
+                    Preset A4: 210 × 297 · Preset karta 70×100: 70 × 100 — wymiary pozostaw puste, jeśli książeczka
+                    ma format domyślny.
+                </p>
+                <div style="margin-top:0.75rem;">
+                    <button type="submit" class="primary" id="create-booklet-btn">Utwórz książeczkę</button>
+                </div>
+            </form>
+
+            <!-- ══ Sub-tag suggestions ══ -->
+            <h3 style="margin:2rem 0 0.5rem;" id="suggestions-heading">Sugestie grupowania tagów (sub-tagi)</h3>
+            <p class="muted" style="font-size:0.9rem; margin-bottom:0.75rem;">
+                System dostrzega możliwe podgrupy w oznaczeniach głosów (np. „Klarnet 1” → „Klarnet”).
+                Zatwierdzenie przyporządkowania tagu nadrzędnego — bez tego macierz dopasowuje głosy po nazwach ról.
+            </p>
+            <div th:if="${#lists.isEmpty(suggestions)}" id="suggestions-empty">
+                <p class="muted">Brak otwartych sugestii — wszystkie pod-tagi mają przypisane tag nadrzędny.</p>
+            </div>
+            <ul style="list-style:none; padding:0; display:flex; flex-direction:column; gap:0.5rem;" th:id="'suggestions-list'">
+                <li th:each="g : ${suggestions}" th:id="'suggestion-' + ${g.childId}"
+                    style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+                    <code style="font-size:0.9em;" th:text="${g.childName}">Klarnet 1</code>
+                    <span class="muted">→</span>
+                    <code style="font-size:0.9em;" th:text="${g.parentName}">Klarnet</code>
+                    <form th:action="@{/bands/{bandId}/booklets/suggestions/apply(bandId=${bandId})}" method="post" role="group">
+                        <input type="hidden" name="childId" th:value="${g.childId}">
+                        <input type="hidden" name="parentId" th:value="${g.parentId}">
+                        <button type="submit" class="secondary small">Zatwierdź</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<div th:insert="~{fragments/layout :: toast-container}"></div>
+<div th:insert="~{fragments/layout :: footer-scripts}"></div>
+<div th:insert="~{fragments/layout :: dashboard-header-morph}"></div>
+</body>
+</html>

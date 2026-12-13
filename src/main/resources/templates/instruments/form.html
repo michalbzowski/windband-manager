@@ -21,6 +21,20 @@
             <input type="number" name="sortPriority" th:value="${instrument.sortPriority()}" min="0" value="0">
         </label>
 
+        <label>
+            Tag nadrzędny (grupowanie / sub-tag)
+            <select name="parentTagId">
+                <option value="0">— brak (nie grupuj) —</option>
+                <option th:each="o : ${parentOptions}"
+                        th:value="${o.id}" th:text="${o.name}"
+                        th:selected="${instrument.parentTagId() != null and instrument.parentTagId() == o.id}">Klarnet</option>
+            </select>
+        </label>
+
+        <p class="muted" style="font-size: 0.82rem; margin-top: -0.5rem;">
+            Grupuje ten pod-tag pod wybranym tagiem nadrzędnym — pomaga dopasowywać strony w książeczkach (macierz zgodności).
+        </p>
+
         <div style="display:flex; gap:0.5rem; margin-top:1rem;">
             <button type="submit" class="primary"
                     th:text="${instrument.id() != null && instrument.id() != 0 ? 'Zapisz zmiany' : 'Dodaj instrument'}">Dodaj</button>
@@ -47,6 +61,9 @@
                 var formData = new FormData(form);
                 var data = {};
                 formData.forEach(function(value, key) { data[key] = value; });
+                // parentTagId must never reach the API as an empty string (Long binding would 400);
+                // a blank select means "no opinion" — drop it entirely (null on the wire).
+                if (data.parentTagId === '') { delete data.parentTagId; }
                 // Check if "Zapisz i dodaj kolejny" button was clicked
                 var saveAndAddAnother = form.querySelector('button[name="saveAndAddAnother"]') && 
                                         form.querySelector('button[name="saveAndAddAnother"]') === document.activeElement;

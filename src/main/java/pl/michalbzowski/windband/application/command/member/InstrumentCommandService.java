@@ -205,6 +205,18 @@ public class InstrumentCommandService {
         return instrumentRepository.findRootInstrumentsByBandId(teamId);
     }
 
+    /**
+     * 2026-12-ksiazeczki (T4): the id of this tag's parent link, or {@code null} when it is a root.
+     * Read here — inside the transaction scope — because {@code Instrument.parentTag} is LAZY and
+     * the app runs with {@code open-in-view: false}, so the view layer must never resolve this
+     * association itself (see {@code TagEditLazyBandRegressionTest}).
+     */
+    public Long getParentTagId(Long instrumentId, Long teamId) {
+        Instrument tag = resolveVisibleInstrument(instrumentId, teamId);
+        Instrument parent = tag.getParentTag();
+        return parent == null ? null : parent.getId();
+    }
+
     /** Returns all instruments that alias the given canonical instrument. */
     public List<Instrument> getAliases(Long canonicalId, Long teamId) {
         Instrument canonical = resolveVisibleInstrument(canonicalId, teamId);

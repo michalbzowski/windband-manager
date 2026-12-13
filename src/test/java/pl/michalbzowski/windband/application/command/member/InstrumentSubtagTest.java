@@ -116,4 +116,19 @@ class InstrumentSubtagTest extends BaseIntegrationTest {
         assertThatCode(() -> cmd.deleteInstrumentIfUnused(root.getId(), BAND_A)).doesNotThrowAnyException();
         assertThat(instruments.findByIdAndBandId(root.getId(), BAND_A)).isNotPresent();
     }
+
+    @Test
+    void getParentTagIdReadsTheLinkInsideTheTransactionAndReportsRootsAsNull() {
+        Instrument root = cmd.createInstrument("Przegląd " + run, "", 20, BAND_A);
+        Instrument child = cmd.createInstrument("Przegląd 1 " + run, "", 21, BAND_A);
+
+        // a root has no parent link — the read path must report exactly that
+        assertThat(cmd.getParentTagId(root.getId(), BAND_A)).isNull();
+
+        cmd.updateParentTag(child.getId(), root.getId(), BAND_A);
+        assertThat(cmd.getParentTagId(child.getId(), BAND_A)).isEqualTo(root.getId());
+
+        cmd.updateParentTag(child.getId(), null, BAND_A);
+        assertThat(cmd.getParentTagId(child.getId(), BAND_A)).isNull();
+    }
 }
