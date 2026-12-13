@@ -4714,3 +4714,10 @@ button.secondary.danger:focus-visible {
     margin-left: 0.4rem;
     font-size: 0.9em;
 }
+
+/* #357 — inline błąd zapisu członka nad paskiem przycisków.
+   Kolor/ramka/tekst pochodzą z Pico `alert` + `alert--error`; tu tylko geometria. */
+.form-server-error {
+    margin-top: 1rem;
+    scroll-margin-top: 5rem;
+}
