@@ -339,10 +339,13 @@ public abstract class UiTestBase {
         // them is left behind, the parent band_events wipe fails and stale events survive
         // for other tests (e.g. the dashboard list cap gets filled with events that have
         // no attendance records).
+        // booklet children first (FKs: booklet_parts → booklets/compositions, …), then booklets, then
+        // compositions last so no child table still references a wiped composition row.
         String allTables = "score_analysis, attendances, event_participations, event_invitations, event_compositions, " +
                 "event_part_deliveries, member_instruments, rehearsals, band_events, " +
                 "member_attribute_values, member_attribute_defs, team_members, " +
-                "composition_instruments, score_files, compositions";
+                "composition_instruments, score_files, " +
+                "booklet_overrides, booklet_parts, booklet_instruments, booklets, compositions";
         // NOTE: DELETE FROM (not TRUNCATE) — the local test engine is H2, which rejects
         // Postgres TRUNCATE syntax entirely (every TRUNCATE failed silently before, so the
         // local suite ran on never-cleaned state while CI/Postgres really did wipe rows from

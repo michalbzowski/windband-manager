@@ -37,6 +37,7 @@ public class InstrumentController {
                                                           HttpSession session) {
         Long activeTeamId = resolveActiveTeamId(oidcUser, session);
         Instrument instrument = instrumentCommandService.createInstrument(request.name(), request.description(), request.sortPriority(), activeTeamId);
+        applyParentTagChange(instrument.getId(), request.parentTagId(), activeTeamId, false);
         return ResponseEntity.status(HttpStatus.CREATED).body(InstrumentDto.from(instrument));
     }
 
@@ -46,7 +47,27 @@ public class InstrumentController {
                                           HttpSession session) {
         Long activeTeamId = resolveActiveTeamId(oidcUser, session);
         Instrument instrument = instrumentCommandService.updateInstrument(id, request.name(), request.description(), request.sortPriority(), activeTeamId);
+        applyParentTagChange(id, request.parentTagId(), activeTeamId, true);
         return InstrumentDto.from(instrument);
+    }
+
+    /**
+     * 2026-12-ksiazeczki (T4): explicit parent-link semantics on the wire.
+     * {@code null} = no change (keeps existing REST clients working);
+     * {@code 0} = clear the link; positive id = group under that root (service enforces the rules).
+     */
+    private void applyParentTagChange(Long instrumentId, Long parentTagId, Long activeTeamId, boolean allowClear) {
+        if (parentTagId == null) {
+            return;
+        }
+        if (parentTagId == 0L) {
+            if (allowClear) {
+                // null parent = ungroup (existing service contract, see InstrumentSubtagTest)
+                instrumentCommandService.updateParentTag(instrumentId, null, activeTeamId);
+            }
+            return;
+        }
+        instrumentCommandService.updateParentTag(instrumentId, parentTagId, activeTeamId);
     }
 
     @PutMapping("/{id}/priority")
@@ -78,6 +99,6 @@ public class InstrumentController {
         return null;
     }
 
-    public record InstrumentRequest(String name, String description, Integer sortPriority) {}
+    public record InstrumentRequest(String name, String description, Integer sortPriority, Long parentTagId) {}
     public record PriorityRequest(Integer priority) {}
 }

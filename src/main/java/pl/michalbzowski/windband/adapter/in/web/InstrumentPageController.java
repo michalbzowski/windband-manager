@@ -36,17 +36,31 @@ public class InstrumentPageController {
     }
 
     @GetMapping("/new")
-    public String newInstrumentForm(Model model) {
-        model.addAttribute("instrument", new InstrumentForm(null, "", "", 0));
+    public String newInstrumentForm(@ModelAttribute("activeTeamId") Long activeTeamId, Model model) {
+        model.addAttribute("instrument", new InstrumentForm(null, "", "", 0, null));
+        addParentTagOptions(model, activeTeamId);
         return "instruments/form";
     }
 
     @GetMapping("/{id}/edit")
     public String editInstrumentForm(@PathVariable Long id, @ModelAttribute("activeTeamId") Long activeTeamId, Model model) {
         Instrument instrument = instrumentCommandService.getInstrumentById(id, activeTeamId);
-        model.addAttribute("instrument", new InstrumentForm(instrument.getId(), instrument.getName(), instrument.getDescription(), instrument.getSortPriority()));
+        Long parentTagId = instrumentCommandService.getParentTagId(id, activeTeamId);
+        model.addAttribute("instrument", new InstrumentForm(instrument.getId(), instrument.getName(),
+                instrument.getDescription(), instrument.getSortPriority(), parentTagId));
+        addParentTagOptions(model, activeTeamId);
         return "instruments/form";
     }
 
-    public record InstrumentForm(Long id, String name, String description, Integer sortPriority) {}
+    private void addParentTagOptions(Model model, Long activeTeamId) {
+        List<Option> roots = instrumentCommandService.getRootInstruments(activeTeamId).stream()
+                .map(i -> new Option(i.getId(), i.getName()))
+                .toList();
+        model.addAttribute("parentOptions", roots);
+    }
+
+    public record InstrumentForm(Long id, String name, String description, Integer sortPriority, Long parentTagId) {}
+
+    /** A root tag offered as a sub-tag parent in the instrument form. */
+    public record Option(Long id, String name) {}
 }

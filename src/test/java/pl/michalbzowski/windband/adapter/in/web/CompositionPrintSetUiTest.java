@@ -111,6 +111,11 @@ class CompositionPrintSetUiTest extends UiTestBase {
         wait.until(d -> "complete".equals(js.executeScript("return document.readyState;")));
 
         List<WebElement> buttons = driver.findElements(By.id("print-set-btn"));
+        if (!buttons.isEmpty()) {
+            // Forensics only: make the next flake name the table state (who leaked a booklet row).
+            System.err.println("[diag] przycisk widoczny przy pustej liście? wiersze booklets: "
+                    + jdbcTemplate.queryForList("SELECT id, band_id, name FROM booklets ORDER BY id"));
+        }
         assertThat(buttons).describedAs("th:if=hasBooklets musi ukryć przycisk przy pustej liście").isEmpty();
     }
 
