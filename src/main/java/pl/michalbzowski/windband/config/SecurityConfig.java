@@ -3,6 +3,7 @@ package pl.michalbzowski.windband.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,6 +26,11 @@ import java.nio.charset.StandardCharsets;
 
 @Configuration
 @EnableWebSecurity
+// Issue #350 — bez @EnableMethodSecurity adnotacje @PreAuthorize w kontrolerach
+// (SystemAdminController itd.) były martwe: /api/admin/system-admins/** wpadało do
+                        // anyRequest().authenticated() i każda zalogowana osoba mogła nadawać/odbierać
+// rolę SYSTEM_ADMIN.
+@EnableMethodSecurity
 @Profile("!test")
 // Pentest P1: w profilu testowym łańcuch pochodzi z TestSecurityConfig (mirror
 // tej samej konfiguracji CSRF/login), aby nie rejestrować dwóch SecurityFilterChain
@@ -162,6 +168,11 @@ public class SecurityConfig {
                         ).permitAll()
                         // Team admin endpoints
                         .requestMatchers("/api/teams/*/admin/**").hasRole("ADMIN")
+                        // Issue #350 — zarządzanie administratorami systemu (nadawanie/
+                        // odbieranie roli SYSTEM_ADMIN) tylko dla SYSTEM_ADMIN.
+                        // Reguła musi stać PRZED ogólnym /admin/**, bo ADMIN banda wcześniej
+                        // wchodził by pod hasAnyRole(ADMIN, ...) — stąd kolejność matcherów.
+                        .requestMatchers("/admin/system-admins", "/admin/system-admins/**").hasRole("SYSTEM_ADMIN")
                         .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SYSTEM_ADMIN")
                         // All other endpoints require authentication
                         .anyRequest().authenticated()
