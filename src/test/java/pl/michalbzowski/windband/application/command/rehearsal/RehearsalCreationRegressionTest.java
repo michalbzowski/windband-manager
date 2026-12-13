@@ -125,4 +125,38 @@ class RehearsalCreationRegressionTest extends BaseIntegrationTest {
         assertThat(r.getNotes()).isEqualTo("Próba generalna");
         assertThat(r.getAttendances()).isEmpty();
     }
+    @Test
+    void createdRehearsalPersistsTitleFromCommand() {
+        // GitHub Issue #356: POST /api/rehearsals dropped the title field,
+        // so named rehearsals showed up unnamed in /meetings.
+        ScheduleRehearsalCommand cmd = new ScheduleRehearsalCommand();
+        cmd.setDate(LocalDate.now().plusDays(1));
+        cmd.setStartTime(LocalTime.of(18, 0));
+        cmd.setLocation("Sala 1");
+        cmd.setTitle("Próba z akompaniamentem");
+
+        Rehearsal saved = commandService.scheduleRehearsal(cmd, 1L);
+
+        assertThat(saved.getTitle()).isEqualTo("Próba z akompaniamentem");
+        String titleInDb = jdbcTemplate.queryForObject(
+                "SELECT title FROM rehearsals WHERE id = ?", String.class, saved.getId());
+        assertThat(titleInDb).isEqualTo("Próba z akompaniamentem");
+    }
+
+    @Test
+    void blankTitleIsStoredAsNull() {
+        // Empty or whitespace-only titles are normalized to NULL (A2).
+        ScheduleRehearsalCommand cmd = new ScheduleRehearsalCommand();
+        cmd.setDate(LocalDate.now().plusDays(1));
+        cmd.setStartTime(LocalTime.of(18, 0));
+        cmd.setLocation("Sala 1");
+        cmd.setTitle("");
+
+        Rehearsal saved = commandService.scheduleRehearsal(cmd, 1L);
+
+        assertThat(saved.getTitle()).isNull();
+        String titleInDb = jdbcTemplate.queryForObject(
+                "SELECT title FROM rehearsals WHERE id = ?", String.class, saved.getId());
+        assertThat(titleInDb).isNull();
+    }
 }

@@ -92,4 +92,24 @@ class RehearsalTest {
                 .isThrownBy(() -> Rehearsal.schedule(LocalDate.now(), LocalTime.of(18, 0), "Sala", null))
                 .withMessageContaining("band required");
     }
+    @Test
+    void shouldUpdateTitle() {
+        Rehearsal rehearsal = Rehearsal.schedule(
+                LocalDate.now(), LocalTime.of(18, 0), "Sala 1", DEFAULT_BAND);
+
+        rehearsal.updateTitle("Próba z akompaniamentem");
+
+        assertThat(rehearsal.getTitle()).isEqualTo("Próba z akompaniamentem");
+    }
+
+    @Test
+    void shouldClearTitleWhenUpdatedWithNull() {
+        Rehearsal rehearsal = Rehearsal.schedule(
+                LocalDate.now(), LocalTime.of(18, 0), "Sala 1", DEFAULT_BAND);
+
+        rehearsal.updateTitle("Próba z akompaniamentem");
+        rehearsal.updateTitle(null);
+
+        assertThat(rehearsal.getTitle()).isNull();
+    }
 }

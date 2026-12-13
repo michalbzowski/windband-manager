@@ -51,6 +51,8 @@ public class RehearsalCommandService {
         if (cmd.getNotes() != null) {
             rehearsal.updateNotes(cmd.getNotes());
         }
+        // #356: opcjonalny tytuł próby (blank/empty -> null)
+        rehearsal.updateTitle(normalizeTitle(cmd.getTitle()));
         return rehearsalRepository.save(rehearsal);
     }
 
@@ -66,7 +68,13 @@ public class RehearsalCommandService {
         rehearsal.updateTime(cmd.getStartTime(), cmd.getEndTime());
         rehearsal.updateLocation(cmd.getLocation());
         rehearsal.updateNotes(cmd.getNotes());
+        // #356: tytuł nadpisywany; pusty czyści nazwę
+        rehearsal.updateTitle(normalizeTitle(cmd.getTitle()));
         return rehearsalRepository.save(rehearsal);
+    }
+
+    static String normalizeTitle(String title) {
+        return title == null || title.isBlank() ? null : title.trim();
     }
 
     public void recordAttendance(RecordAttendanceCommand cmd) {

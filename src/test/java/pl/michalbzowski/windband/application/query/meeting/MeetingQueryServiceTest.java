@@ -99,6 +99,26 @@ class MeetingQueryServiceTest {
         assertThat(result.get(2).startTime()).isEqualTo(LocalTime.of(19, 0)); // event second (later time)
     }
 
+    @Test
+    void rehearsalWithTitleShowsItsNameInMeetingRow() {
+        // GitHub Issue #356: named rehearsals must show their actual title
+        // in /meetings instead of the static "Próba".
+        Long teamId = 1L;
+        LocalDate today = LocalDate.now();
+
+        Rehearsal r = createRehearsal(1L, today, LocalTime.of(18, 0), "Sala A");
+        r.updateTitle("Próba z akompaniamentem");
+
+        when(rehearsalQueryService.getUpcomingRehearsals(teamId)).thenReturn(List.of(r));
+        when(eventQueryService.getUpcomingEvents(teamId)).thenReturn(List.of());
+
+        List<UpcomingItemDto> result = meetingQueryService.getUpcomingMeetings(teamId);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).kind()).isEqualTo("REHEARSAL");
+        assertThat(result.get(0).title()).isEqualTo("Próba z akompaniamentem");
+    }
+
     private Rehearsal createRehearsal(Long id, LocalDate date, LocalTime time, String location) {
         Band band = Band.create("Test Band", "test-band");
         Rehearsal r = Rehearsal.schedule(date, time, location, band);

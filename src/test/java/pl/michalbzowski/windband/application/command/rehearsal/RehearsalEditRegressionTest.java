@@ -143,4 +143,34 @@ class RehearsalEditRegressionTest extends BaseIntegrationTest {
 
         assertThat(updated.getNotes()).isNull();
     }
+    @Test
+    void updateRehearsalReplacesTitleAndEmptyClearsIt() {
+        // GitHub Issue #356 (część 2): aktualizacja musi zapisać tytuł,
+        // a pusty tytuł w komendzie czyści nazwę próby.
+        ScheduleRehearsalCommand createCmd = new ScheduleRehearsalCommand();
+        createCmd.setDate(LocalDate.now().plusDays(3));
+        createCmd.setStartTime(LocalTime.of(18, 0));
+        createCmd.setLocation("Sala 1");
+
+        Rehearsal original = commandService.scheduleRehearsal(createCmd, 1L);
+        Long id = original.getId();
+
+        ScheduleRehearsalCommand updateCmd = new ScheduleRehearsalCommand();
+        updateCmd.setDate(original.getDate());
+        updateCmd.setStartTime(LocalTime.of(19, 0));
+        updateCmd.setLocation("Sala 2");
+        updateCmd.setTitle("Próba generalna");
+
+        Rehearsal updated = commandService.updateRehearsal(id, updateCmd);
+        assertThat(updated.getTitle()).isEqualTo("Próba generalna");
+
+        ScheduleRehearsalCommand clearCmd = new ScheduleRehearsalCommand();
+        clearCmd.setDate(original.getDate());
+        clearCmd.setStartTime(LocalTime.of(19, 0));
+        clearCmd.setLocation("Sala 2");
+        clearCmd.setTitle("");
+
+        Rehearsal cleared = commandService.updateRehearsal(id, clearCmd);
+        assertThat(cleared.getTitle()).isNull();
+    }
 }
