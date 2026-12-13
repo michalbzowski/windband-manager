@@ -132,6 +132,9 @@
             </div>
         </div>
 
+        <section id="member-form-error" class="form-server-error alert alert--error" hidden
+                 role="alert"></section>
+
         <div style="display:flex; gap:0.5rem; margin-top:1rem;">
             <button type="submit" class="primary" th:text="${member.id() != null ? 'Zapisz zmiany' : 'Dodaj członka'}">Dodaj</button>
             <button type="submit" class="secondary" name="saveAndAddAnother" value="true" th:if="${member.id() == null}"
@@ -143,6 +146,25 @@
 <script th:inline="javascript">
     // Scroll to top when this form is loaded (fixes issue #97)
     window.scrollTo({ left: 0, top: 0, behavior: 'auto' });
+
+    // #357 — inline błąd zapisu: przy 4xx/5xx formularz NIE znika (wpisane wartości trwają);
+    // komunikat serwera pokazujemy tuż nad paskiem przycisków.
+    function showMemberFormServerError(message) {
+        var box = document.getElementById('member-form-error');
+        if (!box) return;
+        box.textContent = message || 'Zapis nie powiódł się — dane nie zostały zapisane.';
+        box.hidden = false;
+        try {
+            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) { /* starsze przeglądarki */ }
+    }
+
+    function clearMemberFormServerError() {
+        var box = document.getElementById('member-form-error');
+        if (!box) return;
+        box.textContent = '';
+        box.hidden = true;
+    }
 
     // Guard: prevent duplicate event listeners when form is reloaded via htmx
     if (!window._memberFormHandlerAttached) {
@@ -172,6 +194,19 @@
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify(data)
                 }).then(function(resp) {
+                    // #357: przy 4xx/5xx NIE nawigujemy — swap #members-content kasował formularz
+                    // i wpisywane wartości (utrata danych z QA prod). Inline komunikat + dane trwają.
+                    if (!resp.ok) {
+                        var saveFallback = 'Zapis nie powiódł się (' + resp.status + ') — wprowadzone dane nie zostały zapisane.';
+                        resp.clone().json().then(function(body) {
+                            var msg = body && (body.error || body.message);
+                            showMemberFormServerError(msg ? String(msg) : saveFallback);
+                        }).catch(function() {
+                            showMemberFormServerError(saveFallback);
+                        });
+                        return;
+                    }
+                    clearMemberFormServerError();
                     if (memberId) {
                         // EDIT: save dynamic attributes, then reload list focused on this member
                         var attrPromises = [];
@@ -231,7 +266,9 @@
                                 htmx.ajax('GET', url, {target: '#members-content', swap: 'innerHTML transition:true'});
                             }
                         }).catch(function() {
-                            // On error: fallback to members list
+                            // #357: tu trafia się tylko przy 2xx z nie-JSON ciałem (zapis NASTĄPIŁ) —
+                            // bezpieczna nawigacja do listy. Błędy 4xx/5xx nie docierają tutaj
+                            // (guard `!resp.ok` wyżej pokazuje inline komunikat i zatrzymuje formularz).
                             htmx.ajax('GET', '/members/list', {target: '#members-content', swap: 'innerHTML transition:true'});
                         });
                     }
