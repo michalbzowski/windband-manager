@@ -1,6 +1,7 @@
 package pl.michalbzowski.windband.adapter.in.web;
 
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +52,7 @@ public class MemberController {
     }
 
     @PostMapping
-    public ResponseEntity<MemberDto> createMember(@RequestBody CreateMemberCommand cmd,
+    public ResponseEntity<MemberDto> createMember(@Valid @RequestBody CreateMemberCommand cmd,
                                                   @AuthenticationPrincipal OidcUser oidcUser,
                                                   HttpSession session) {
         Long activeTeamId = activeTeamResolver.resolve(oidcUser, session);

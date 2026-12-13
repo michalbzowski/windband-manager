@@ -10,6 +10,7 @@ import pl.michalbzowski.windband.application.command.composition.AddInstrumentRo
 import pl.michalbzowski.windband.application.command.composition.InstrumentRoleMapCommandService;
 import pl.michalbzowski.windband.application.dto.composition.InstrumentRoleMapDto;
 import pl.michalbzowski.windband.application.query.composition.InstrumentRoleMapQueryService;
+import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
 
 import java.util.List;
 
@@ -64,7 +65,7 @@ class InstrumentRoleMapPageControllerTest {
 
     @Test
     void page_rejectsForeignBandUser_beforeAnyServiceCall() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(CrossTeamAccessDeniedException.class, () ->
                 controller.page(1L, band2User, model));
 
         verify(queryService, never()).listByBand(org.mockito.ArgumentMatchers.anyLong());
@@ -126,7 +127,7 @@ class InstrumentRoleMapPageControllerTest {
     void add_rejectsForeignBandUser() {
         AddInstrumentRoleMapCommand cmd = command("Klarinet B", "Saksofon 1", null);
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(CrossTeamAccessDeniedException.class, () ->
                 controller.add(1L, band2User, cmd, noErrors(cmd), model));
 
         verify(commandService, never()).addMapping(org.mockito.ArgumentMatchers.anyLong(),
@@ -144,7 +145,7 @@ class InstrumentRoleMapPageControllerTest {
 
     @Test
     void delete_crossTeamRow_failsClosedAndNothingIsDeleted() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(CrossTeamAccessDeniedException.class, () ->
                 controller.delete(1L, 7L, band2User));
 
         verify(commandService, never()).deleteMapping(org.mockito.ArgumentMatchers.anyLong(),

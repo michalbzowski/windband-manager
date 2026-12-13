@@ -8,6 +8,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import pl.michalbzowski.windband.application.command.event.EventNotFoundException;
 import pl.michalbzowski.windband.application.command.inventory.InventoryItemNotFoundException;
@@ -77,6 +78,18 @@ public class GlobalExceptionHandler {
         log.warn("Cross-team access denied: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(errorBody("Brak dostępu do zasobów tego zespołu"));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        // #352: błąd walidacji komendy (np. brak imienia w CreateMemberCommand) ma być
+        // 400 Bad Request — wcześniej NPE z konstruktora domeny ginął w catch-allu → 500.
+        String msg = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(org.springframework.validation.FieldError::getDefaultMessage)
+                .orElse("Podane dane są niepoprawne");
+        log.warn("Błąd walidacji pól: {}", msg);
+        return ResponseEntity.badRequest().body(errorBody(msg));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
