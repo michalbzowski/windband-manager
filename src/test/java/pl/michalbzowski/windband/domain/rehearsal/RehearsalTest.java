@@ -2,6 +2,7 @@ package pl.michalbzowski.windband.domain.rehearsal;
 
 import org.junit.jupiter.api.Test;
 import pl.michalbzowski.windband.domain.band.Band;
+import pl.michalbzowski.windband.domain.member.Member;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -111,5 +112,56 @@ class RehearsalTest {
         rehearsal.updateTitle(null);
 
         assertThat(rehearsal.getTitle()).isNull();
+    }
+
+    @Test
+    void recordAttendance_twiceForSameMember_throwsIllegalState() {
+        // PIT: guard anyMatch (powtórne odnotowanie tego samego członka musi być odrzucone)
+        Member kasia = Member.create("Kasia", "Kowalska", LocalDate.now().minusYears(20), DEFAULT_BAND);
+        Rehearsal rehearsal = Rehearsal.schedule(LocalDate.now(), LocalTime.of(18, 0), "Sala 1", DEFAULT_BAND);
+        rehearsal.recordAttendance(kasia, AttendanceStatus.PRESENT);
+
+        assertThatThrownBy(() -> rehearsal.recordAttendance(kasia, AttendanceStatus.EXCUSED))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already recorded");
+    }
+
+    @Test
+    void inviteMember_twiceForSameMember_throwsIllegalState() {
+        // PIT: guard anyMatch w inviteMember
+        Member kasia = Member.create("Kasia", "Kowalska", LocalDate.now().minusYears(20), DEFAULT_BAND);
+        Rehearsal rehearsal = Rehearsal.schedule(LocalDate.now(), LocalTime.of(18, 0), "Sala 1", DEFAULT_BAND);
+        rehearsal.inviteMember(kasia);
+
+        assertThatThrownBy(() -> rehearsal.inviteMember(kasia))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already invited");
+    }
+
+    @Test
+    void updateAttendance_changesOnlyTheRowOfTheNamedMember() {
+        // PIT: filtr w updateAttendance (lambda porównująca członka) — inna osoba nie może zostać nadpisana
+        // (Member.equals oparty na id → różne, ustalone identyfikatory)
+        Member kasia = memberWithId("Kasia", 1L);
+        Member asia = memberWithId("Asia", 2L);
+        Rehearsal rehearsal = Rehearsal.schedule(LocalDate.now(), LocalTime.of(18, 0), "Sala 1", DEFAULT_BAND);
+
+        rehearsal.updateAttendance(kasia, AttendanceStatus.EXCUSED);
+        rehearsal.updateAttendance(asia, AttendanceStatus.PRESENT);
+        rehearsal.updateAttendance(asia, AttendanceStatus.UNEXCUSED);
+
+        assertThat(rehearsal.getAttendances()).hasSize(2);
+        assertThat(rehearsal.getAttendances().stream()
+                        .filter(a -> a.getMember() == kasia).findFirst().map(Attendance::getStatus))
+                .contains(AttendanceStatus.EXCUSED);
+        assertThat(rehearsal.getAttendances().stream()
+                        .filter(a -> a.getMember() == asia).findFirst().map(Attendance::getStatus))
+                .contains(AttendanceStatus.UNEXCUSED);
+    }
+
+    private static Member memberWithId(String first, long id) {
+        Member m = Member.create(first, "T", LocalDate.now().minusYears(20), DEFAULT_BAND);
+        org.springframework.test.util.ReflectionTestUtils.setField(m, "id", id);
+        return m;
     }
 }

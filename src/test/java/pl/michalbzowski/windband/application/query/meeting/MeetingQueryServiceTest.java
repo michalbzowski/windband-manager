@@ -1,6 +1,7 @@
 package pl.michalbzowski.windband.application.query.meeting;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -117,6 +118,146 @@ class MeetingQueryServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).kind()).isEqualTo("REHEARSAL");
         assertThat(result.get(0).title()).isEqualTo("Próba z akompaniamentem");
+    }
+
+
+    @Test
+    void rehearsalRowShowsExactAttendancePercentageAndLabel() {
+        // PIT: dokładna arytmetyka frekwencji (2 z 4 = 50%) + gałęŹ etykiety "Dziś"
+        LocalDate today = LocalDate.now();
+        Band band = Band.create("Test Band", "test-band");
+        Rehearsal r = Rehearsal.schedule(today, LocalTime.of(18, 0), "Sala A", band);
+        setField(r, 1L);
+        Member m1 = newMember("Ala", band, 1L);
+        Member m2 = newMember("Basia", band, 2L);
+        Member m3 = newMember("Celina", band, 3L);
+        Member m4 = newMember("Daniela", band, 4L);
+        r.recordAttendance(m1, AttendanceStatus.PRESENT);
+        r.recordAttendance(m2, AttendanceStatus.PRESENT);
+        r.recordAttendance(m3, AttendanceStatus.EXCUSED);
+        r.recordAttendance(m4, AttendanceStatus.NO_RESPONSE);
+
+        when(rehearsalQueryService.getUpcomingRehearsals(1L)).thenReturn(List.of(r));
+        when(eventQueryService.getUpcomingEvents(1L)).thenReturn(List.of());
+
+        UpcomingItemDto row = meetingQueryService.getUpcomingMeetings(1L).get(0);
+        assertThat(row.attendancePercentage()).isEqualTo(50);
+        assertThat(row.badge()).isEqualTo("Dziś");
+    }
+
+    @Test
+    void upcomingFutureRehearsalUsesRelativeLabel() {
+        // PIT: gałęź negacji warunku date.isEqual(today) — przyszła data ≠ "Dziś"
+        Band band = Band.create("Test Band", "test-band");
+        Rehearsal r = Rehearsal.schedule(LocalDate.now().plusDays(1), LocalTime.of(18, 0), "Sala A", band);
+        setField(r, 3L);
+
+        when(rehearsalQueryService.getUpcomingRehearsals(1L)).thenReturn(List.of(r));
+        when(eventQueryService.getUpcomingEvents(1L)).thenReturn(List.of());
+
+        assertThat(meetingQueryService.getUpcomingMeetings(1L).get(0).badge()).isEqualTo("Jutro");
+    }
+
+    @Test
+    void rehearsalWithoutAttendancesHasZeroPercent() {
+        // PIT: granica total>0 (brak frekwencji = 0%, bez dzielenia przez zero)
+        Band band = Band.create("Test Band", "test-band");
+        Rehearsal r = Rehearsal.schedule(LocalDate.now().plusDays(2), LocalTime.of(18, 0), "Sala A", band);
+        setField(r, 7L);
+
+        when(rehearsalQueryService.getUpcomingRehearsals(1L)).thenReturn(List.of(r));
+        when(eventQueryService.getUpcomingEvents(1L)).thenReturn(List.of());
+
+        assertThat(meetingQueryService.getUpcomingMeetings(1L).get(0).attendancePercentage()).isEqualTo(0);
+    }
+
+    @Test
+    void pastRehearsalRowKeepsCustomTitleAndPercent() {
+        // PIT: gałęŹ title-or-"Próba" + % w przeszłych
+        Band band = Band.create("Test Band", "test-band");
+        Rehearsal r = Rehearsal.schedule(LocalDate.now().minusDays(1), LocalTime.of(18, 0), "Sala B", band);
+        setField(r, 2L);
+        Member m1 = newMember("Ala", band, 1L);
+        Member m2 = newMember("Basia", band, 2L);
+        r.recordAttendance(m1, AttendanceStatus.PRESENT);
+        r.recordAttendance(m2, AttendanceStatus.EXCUSED);
+        r.updateTitle("Próba generalna");
+
+        when(rehearsalQueryService.getPastRehearsals(1L)).thenReturn(List.of(r));
+        when(eventQueryService.getPastEvents(1L)).thenReturn(List.of());
+
+        UpcomingItemDto row = meetingQueryService.getPastMeetings(1L).get(0);
+        assertThat(row.title()).isEqualTo("Próba generalna");
+        assertThat(row.attendancePercentage()).isEqualTo(50);
+    }
+
+    @Test
+    void eventRowsShowBadgesAndFallbackSubtitle() {
+        // PIT: badge FREE / PAID_SPLIT + fallback subtitle gdy lokalizacja pusta
+        Band band = Band.create("Test Band", "test-band");
+        BandEvent free = BandEvent.create("Koncert A", LocalDate.now(), LocalTime.of(19, 0), "",
+                EventType.CONCERT, band, PaymentType.FREE, new BigDecimal("0"));
+        setField(free, 11L);
+        when(rehearsalQueryService.getUpcomingRehearsals(1L)).thenReturn(List.of());
+        when(eventQueryService.getUpcomingEvents(1L)).thenReturn(List.of(free));
+
+        UpcomingItemDto freeRow = meetingQueryService.getUpcomingMeetings(1L).get(0);
+        assertThat(freeRow.badge()).contains("bezpłatny");
+        assertThat(freeRow.subtitle()).isEqualTo("CONCERT");
+
+        BandEvent paid = BandEvent.create("Koncert B", LocalDate.now(), LocalTime.of(19, 0), "Zał",
+                EventType.CONCERT, band, PaymentType.PAID_SPLIT, new BigDecimal("10"));
+        setField(paid, 12L);
+        when(eventQueryService.getUpcomingEvents(1L)).thenReturn(List.of(paid));
+
+        UpcomingItemDto paidRow = meetingQueryService.getUpcomingMeetings(1L).get(0);
+        assertThat(paidRow.badge()).contains("podział");
+        assertThat(paidRow.subtitle()).isEqualTo("Zał");
+    }
+
+    @Test
+    void formatRelativeLabel_coversEveryBranch() {
+        // PIT: warunki days<=0 / ==1 / <7 oraz fallback ISO
+        MeetingQueryService svc = new MeetingQueryService(rehearsalQueryService, eventQueryService);
+        LocalDate from = LocalDate.now();
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from.minusDays(1), from))
+                .isEqualTo("Dziś");
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from, from))
+                .isEqualTo("Dziś");
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from.plusDays(1), from))
+                .isEqualTo("Jutro");
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from.plusDays(3), from))
+                .isEqualTo("Za 3 dni");
+        // granica: dokładnie 7 dni → ISO (mutant <=7 dałby "Za 7 dni")
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from.plusDays(7), from))
+                .isEqualTo(from.plusDays(7).toString());
+        assertThat((String) ReflectionTestUtils.invokeMethod(svc, "formatRelativeLabel", from.plusDays(30), from))
+                .isEqualTo(from.plusDays(30).toString());
+    }
+
+    @Test
+    void pastEventRowFallsBackToEventTypeSubtitleWhenLocationBlank() {
+        // PIT: negacje warunku lokalizacji przy wydarzeniach przeszłych
+        Band band = Band.create("Test Band", "test-band");
+        BandEvent ev = BandEvent.create("Wieczór kolęd", LocalDate.now().minusDays(3), LocalTime.of(19, 0), "",
+                EventType.CONCERT, band, PaymentType.FREE, new BigDecimal("0"));
+        setField(ev, 21L);
+
+        when(rehearsalQueryService.getPastRehearsals(1L)).thenReturn(List.of());
+        when(eventQueryService.getPastEvents(1L)).thenReturn(List.of(ev));
+
+        UpcomingItemDto row = meetingQueryService.getPastMeetings(1L).get(0);
+        assertThat(row.subtitle()).isEqualTo("CONCERT");
+    }
+
+    private static Member newMember(String first, Band band, long id) {
+        Member m = Member.create(first, "T", LocalDate.now().minusYears(20), band);
+        setField(m, id);
+        return m;
+    }
+
+    private static void setField(Object entity, long id) {
+        ReflectionTestUtils.setField(entity, "id", id);
     }
 
     private Rehearsal createRehearsal(Long id, LocalDate date, LocalTime time, String location) {
