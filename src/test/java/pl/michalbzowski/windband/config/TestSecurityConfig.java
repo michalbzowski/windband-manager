@@ -13,6 +13,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -50,6 +51,9 @@ import java.util.Map;
  */
 @Configuration
 @EnableWebSecurity
+// Issue #350 — lustro SecurityConfig (profil produkcyjny): bez metodowej ochrony
+// @PreAuthorize("hasRole('SYSTEM_ADMIN')") w SystemAdminController jest martwe.
+@EnableMethodSecurity
 @EnableAsync
 @Profile("test")
 public class TestSecurityConfig {
@@ -87,6 +91,9 @@ public class TestSecurityConfig {
                                 "/error",
                                 "/public/**"
                         ).permitAll()
+                        // Issue #350 — lustro reguły z SecurityConfig: strona adminów
+                        // systemu tylko dla SYSTEM_ADMIN (przed ogólnym anyRequest()).
+                        .requestMatchers("/admin/system-admins", "/admin/system-admins/**").hasRole("SYSTEM_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .authenticationManager(testAuthenticationManager)
@@ -217,11 +224,25 @@ public class TestSecurityConfig {
 
     @Bean
     public UserDetailsService testUserDetailsService(PasswordEncoder encoder) {
+        /**
+         * Issue #350 — fixturey testowe: admin ma ADMIN + SYSTEM_ADMIN, teamadmin tylko
+         * ADMIN (scenariusz: właściciel bandu), member tylko USER.
+         */
         var admin = User.builder()
                 .username("admin")
                 .password(encoder.encode("admin"))
+                .roles("ADMIN", "SYSTEM_ADMIN")
+                .build();
+        var teamAdmin = User.builder()
+                .username("teamadmin")
+                .password(encoder.encode("teamadmin"))
                 .roles("ADMIN")
                 .build();
-        return new InMemoryUserDetailsManager(admin);
+        var member = User.builder()
+                .username("member")
+                .password(encoder.encode("member"))
+                .roles("USER")
+                .build();
+        return new InMemoryUserDetailsManager(admin, teamAdmin, member);
     }
 }
