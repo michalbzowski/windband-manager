@@ -1,6 +1,8 @@
 package pl.michalbzowski.windband.adapter.in.web;
 
 import org.junit.jupiter.api.DisplayName;
+import pl.michalbzowski.windband.application.command.composition.CreateCompositionCommand;
+import pl.michalbzowski.windband.domain.composition.Composition;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
@@ -42,6 +44,7 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
 
     @Autowired private pl.michalbzowski.windband.application.command.event.EventCommandService eventCommandService;
     @Autowired private pl.michalbzowski.windband.application.command.rehearsal.RehearsalCommandService rehearsalCommandService;
+    @Autowired private pl.michalbzowski.windband.application.command.composition.CompositionCommandService compositionCommandService;
 
     // ------------------------------------------------------------------
     //  Row 1 — events/detail
@@ -149,7 +152,9 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
             runSeed(maybeSeed);
         }
         FluentWait<WebDriver> wait = new WebDriverWait(driver, Duration.ofSeconds(10)).pollingEvery(Duration.ofMillis(100));
-        loginAndNavigateTo(path);
+        // celowe: bez kotwic loginAndNavigateTo (kotwice niepokrywają wszystkich podstron)
+        establishSessionOnly();
+        driver.get(baseUrl() + path);
         WebElement bar = wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.cssSelector("nav[data-page-header='v1']")));
 
@@ -235,7 +240,9 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
      *  need a decorative prefix, matching the PR B list-page convention. */
     private void assertFormPageHeader(String path, String expectedTitle) {
         FluentWait<WebDriver> wait = new WebDriverWait(driver, Duration.ofSeconds(10)).pollingEvery(Duration.ofMillis(100));
-        loginAndNavigateTo(path);
+        // celowe: bez kotwic loginAndNavigateTo (kotwice niepokrywają wszystkich podstron)
+        establishSessionOnly();
+        driver.get(baseUrl() + path);
         WebElement bar = wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.cssSelector("nav[data-page-header='v1']")));
 
@@ -461,6 +468,118 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
     }
 
     // ==================================================================
+    //  #369 — podstrony administracyjne: spójny nagłówek + opis funkcji.
+    //  Fragment `page-header` zyskuje parametr `description` (po title);
+    //  te wiersze pinną kontrakt na migrowanych widokach: bar v1 + statyczny
+    //  tytuł PL (bez emoji) + 1-liniowy opis (p.page-header-desc) — lub jego
+    //  świadome nieistnienie — + brak inline-style'w.
+    //  Uwaga: consent/form (przepływ zaproszeń, wymaga tokena) i
+    //  reports/view.html (martwy szablon) są poza zakresem tego testu.
+    // ==================================================================
+
+    /** Ujednaczony nagłówek podstrony: marker v1 + dokładny tytuł + opis
+     *  (null = element nie moę istnieć w barze) + bez emoji i inline-style'w. */
+    private void assertUnifiedHeader(String path, String expectedTitle, String expectedDescription) {
+        FluentWait<WebDriver> wait = new WebDriverWait(driver, Duration.ofSeconds(10)).pollingEvery(Duration.ofMillis(100));
+        // celowe: bez kotwic loginAndNavigateTo (kotwice niepokrywają wszystkich podstron)
+        establishSessionOnly();
+        driver.get(baseUrl() + path);
+        WebElement bar = wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.cssSelector("nav[data-page-header='v1']")));
+
+        assertThat(bar.getAttribute("data-page-header")).isEqualTo("v1");
+        assertThat(titleText(bar)).as("title on %s", path).isEqualTo(expectedTitle);
+        assertNoEmoji(titleText(bar));
+
+        // opis funkcji — dokładnie 1 akapit w barze, albo świadomie brak
+        List<WebElement> descs = bar.findElements(By.cssSelector("p.page-header-desc"));
+        if (expectedDescription != null) {
+            assertThat(descs).as("description expected on %s", path).hasSize(1);
+            assertThat(descs.get(0).getText().trim()).isEqualTo(expectedDescription);
+        } else {
+            assertThat(descs).as("no description expected on %s", path).isEmpty();
+        }
+
+        assertNoInlineStyles(bar);
+        // żadnego emoji w głównych nagłówkach widoku h1/h2 (całe body; bar jest
+        //  wykluczony — jego tytuł zweryfikowany wyżej; widoki fragmentowe HTMX
+        //  nie mają #content, więc skanujemy body)
+        Object offending = ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
+                "var out=[];"
+                        + "document.querySelectorAll('h1, h2').forEach(function(el){"
+                        + "  var p=el; while(p && p.tagName!=='BODY'){"
+                        + "    if(p.tagName==='NAV' && p.dataset.pageHeader !== undefined){return;} p=p.parentNode;"
+                        + "  }"
+                        + "  var t=(el.textContent||'').trim(); if(!t){return;}"
+                        + "  for(var i=0;i<t.length;i++){"
+                        + "    var cp=t.codePointAt(i);"
+                        + "    if((cp>=0x1F300&&cp<=0x1FAFF)||(cp>=0x2600&&cp<=0x27BF)"
+                        + "       ||(cp>=0x1F000&&cp<=0x1F2FF)||cp===0xFE0F){"
+                        + "      out.push(el.tagName+':'+t); return;"
+                        + "    }"
+                        + "    if(cp>0xFFFF){i++;}"
+                        + "  }"
+                        + "});"
+                        + "return out.join(' | ');");
+        assertThat(String.valueOf(offending))
+                .as("brak emoji w nagłówkach widoku %s", path).isEmpty();
+    }
+
+    @Test void detailMembers_pageHeader() {
+        Long id = firstSeededId("members", "band_id");
+        assertThat(id).as("seeded member must exist").isNotNull();
+        assertUnifiedHeader("/members/" + id + "/detail", "Szczegóły członka", "Jan Kowalski");
+    }
+
+    @Test void detailGroups_pageHeader() {
+        Long id = firstSeededId("member_groups", null);
+        assertThat(id).as("seeded group must exist").isNotNull();
+        assertUnifiedHeader("/groups/" + id, "Szczegóły grupy", "Trąbki");
+    }
+
+    @Test void detailCompositions_pageHeader() {
+        CreateCompositionCommand cmd = new CreateCompositionCommand();
+        cmd.setTitle("Utwór CI 369");
+        Composition created = compositionCommandService.create(cmd, 1L);
+        assertUnifiedHeader("/bands/1/compositions/" + created.getId(),
+                "Szczegóły utworu", "Utwór CI 369");
+    }
+
+    @Test void newMeetings_pageHeader() {
+        assertUnifiedHeader("/meetings/new", "Nowe spotkanie",
+                "Wybierz typ spotkania, którego chcesz zaplanować.");
+    }
+
+    /** Gałąź BRAKU dashboardu: bar musi się renderować też przy komunikacie błędu
+     *  (tytuł statyczny, opis świadomie pusty, bo obiekt dashboard nie istnieje). */
+    @Test void viewDashboards_missingSlug_pageHeader() {
+        assertUnifiedHeader("/dashboards/ci-brak-dashboard", "Dashboard", null);
+    }
+
+    @Test void adminDashboards_pageHeader() {
+        assertUnifiedHeader("/admin/dashboards", "Zarządzanie dashboardami",
+                "Synchronizuj dashboardy z Superset i przypisuj je do zespołów.");
+    }
+
+    @Test void inventoryAttributes_pageHeader() {
+        assertUnifiedHeader("/band/inventory-attributes", "Atrybuty",
+                "Atrybuty inwentarza: ubrania, instrumenty i zamówienia.");
+    }
+
+    @Test void configureReport_pageHeader() {
+        // klucz raportu istnieje w metadata JasperReports (src/main/resources/reports)
+        assertUnifiedHeader("/reports/configure/sprawozdanie-miesieczne",
+                "Konfiguracja raportu", "Raport składany co miesiąc na potrzeby rady miasta");
+    }
+
+    @Test void jasperList_pageHeader() {
+        // /reports/jasper ma istniejący błąd 500 (serializacja JSON metadanych) —
+        // kanoniczny katalog raportów to /reports (szablon reports/list).
+        assertUnifiedHeader("/reports", "Raporty",
+                "Katalog raportów JasperReports — wybierz i skonfiguruj parametry.");
+    }
+
+    // ==================================================================
     //  helpers — create test data (mirrors DetailHeaderUnifiedUiTest pattern)
     // ==================================================================
 
@@ -622,4 +741,5 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
                     || (codePoint >= 0xFE00  && codePoint <= 0xFE0F); // variation selectors-16
         }
     }
+
 }

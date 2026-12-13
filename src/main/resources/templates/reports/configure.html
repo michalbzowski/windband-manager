@@ -6,12 +6,7 @@
 
 <main class="container" id="reports-content">
     <div style="max-width: 600px; margin: 2rem auto;">
-        <header style="margin-bottom: 2rem;">
-            <h1 th:text="${report.displayName}">Konfiguracja raportu</h1>
-            <p th:if="${report.description != null and !report.description.isEmpty()}"
-               th:text="${report.description}"
-               style="color: var(--pico-muted-color);"></p>
-        </header>
+        <nav th:replace="~{fragments/page-header :: page-header-v2a(@{/reports}, 'Powrót do katalogu raportów', 'Konfiguracja raportu', ${report.description != null and !report.description.isEmpty() ? report.description : report.displayName}, null, null, null, null, null)}"></nav>
 
         <!-- Formularz parametrów: zwykły submit -> przeglądarka pobiera plik PDF.
              band_id i band_name są przekazywane jako ukryte pola z kontekstu zespołu
@@ -82,7 +77,7 @@
 
             <footer style="margin-top: 2rem; display: flex; gap: 1rem; align-items: center;">
                 <button type="submit" class="app-form-submit">Generuj raport (PDF)</button>
-                <a th:href="@{/reports/jasper}" style="margin-left: auto; text-decoration: none;">← Powrót do listy</a>
+                <a th:href="@{/reports}" style="margin-left: auto; text-decoration: none;">← Powrót do listy</a>
             </footer>
         </form>
     </div>
