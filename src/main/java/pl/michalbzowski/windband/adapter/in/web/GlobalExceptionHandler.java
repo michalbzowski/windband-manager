@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import pl.michalbzowski.windband.application.command.event.EventNotFoundException;
 import pl.michalbzowski.windband.application.command.inventory.InventoryItemNotFoundException;
 import pl.michalbzowski.windband.application.common.CrossTeamAccessDeniedException;
@@ -170,6 +172,39 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handlePrintSetPlanning(RuntimeException ex) {
         log.warn("Zestaw do druku odrzucony (422): {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(errorBody(ex.getMessage()));
+    }
+
+    /**
+     * Issue #351: wyjątki frameworkowe HTTP (tutaj: metoda niedozwolona dla istniejącej
+     * ścieżki, np. historyczne POST /login z przestarzałego action formularza) trafiały do
+     * catch-all {@link #handleGeneral(Exception)} i kończyły się 500 + surowym JSON.
+     * Poprawny kontrakt: jawne 405 z czytelną wiadomością PL.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
+        log.warn("Metoda niedozwolona → 405: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(errorBody("Ta metoda żądania nie jest obsługiwana dla podanej ścieżki"));
+    }
+
+    /** Nieznana ścieżka = czytelny 404 (wcześniej: 500 + surowy JSON przez catch-all). */
+    @ExceptionHandler(NoHandlerFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoHandlerFound(NoHandlerFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(errorBody("Nie znaleziono zasobu dla podanego adresu"));
+    }
+
+    /**
+     * Boot 3.2+: żądanie bez matchingowego handlera (także brak zasobu statycznego) kończy się
+     * {@link NoResourceFoundException} — osobnym wyjątkiem od NoHandlerFoundException.
+     * Bez jawnego handleru wpadał do catch-all → 500 + surowy JSON (kategoria #351).
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoResourceFound(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(errorBody("Nie znaleziono zasobu dla podanego adresu"));
     }
 
     @ExceptionHandler(Exception.class)
