@@ -4709,7 +4709,7 @@ button.secondary.danger:focus-visible {
     white-space: normal;
 }
 
-/* #369 — widzielna etykieta linku wstecz w barze p.nagłówka (v2a backLabel) */
+/* #369 — widoczna etykieta linku wstecz w barze nagłówka (v2a backLabel) */
 .detail-back-link .header-back-label {
     margin-left: 0.4rem;
     font-size: 0.9em;
