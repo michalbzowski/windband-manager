@@ -14,7 +14,8 @@ Kolejność = kolejność realizacji. Każdy task weryfikowalny; [x] tylko z uru
 - [x] T3. `static/css/app.css`: `.form-server-error` geometria (margin-top + scroll-margin-top; tokeny Pico od `alert`).
 - [x] T4. GREEN — 2 deterministyczne scenariusze (CREATE-400, EDIT-4xx) + regresja (`MemberMenuAfterSaveUiTest`, `PageHeaderConsistencyUiTest`) — DOWÓD: `Tests run: 2, Failures: 0` (log /tmp/final357d.log); regresja w pełnym suite zielona po rebase na 1f2bfb6b (agent-verify BUILD SUCCESS).
       → dowód: run zielony; potem pełne `scripts/agent-verify.sh`, PIT bez zmian pokrycia.
-- [ ] T5. Commit PL + rebase + verify R2 + `pre-push-check.sh` + `push` → PR na `fix/member-form-lost-data`.
+- [x] T5. Commit PL + rebase + verify R2 + `pre-push-check.sh` + `push` → PR na `fix/member-form-lost-data`
+  - DODATEK: DONE — commit 8711fbda, rebase na 1f2bfb6b, agent-verify BUILD SUCCESS (3×), pre-push-check OK, push, **PR #378 MERGED** (merge sha fc782bc2, 2026-12-13T21:13Z).
 
 ## Deklinacje od pierwotnego planu (uzasadnienie)
 - Żadnej zmiany semantyki `fetchWithToast` — fix lokalny, inane formularze z tym samym wzorcem poza zakresem.
