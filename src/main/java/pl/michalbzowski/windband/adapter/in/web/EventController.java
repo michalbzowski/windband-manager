@@ -14,6 +14,7 @@ import pl.michalbzowski.windband.application.command.event.PartDeliveryResult;
 import pl.michalbzowski.windband.application.dto.InviteOptionsDto;
 import pl.michalbzowski.windband.application.query.event.EventQueryService;
 import pl.michalbzowski.windband.application.query.team.TeamQueryService;
+import pl.michalbzowski.windband.application.dto.EventDetailDto;
 import pl.michalbzowski.windband.domain.event.BandEvent;
 
 import java.util.List;
@@ -33,14 +34,14 @@ public class EventController {
     private final RestTemplate restTemplate;
 
     @GetMapping
-    public List<BandEvent> getAllEvents(@AuthenticationPrincipal OidcUser oidcUser, HttpSession session) {
-        Long teamId = resolveActiveTeamId(oidcUser, session);
-        return queryService.getAllEvents(teamId);
+    public List<EventDetailDto> getAllEvents(@AuthenticationPrincipal OidcUser oidcUser, HttpSession session) {
+        return queryService.getApiEvents(resolveActiveTeamId(oidcUser, session));
     }
 
     @GetMapping("/{id}")
-    public BandEvent getEvent(@PathVariable Long id) {
-        return queryService.getEventById(id);
+    public EventDetailDto getEvent(@PathVariable Long id,
+                                   @AuthenticationPrincipal OidcUser oidcUser, HttpSession session) {
+        return queryService.getApiEventDetail(id, resolveActiveTeamId(oidcUser, session));
     }
 
     @PostMapping
