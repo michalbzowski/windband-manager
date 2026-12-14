@@ -6,7 +6,14 @@ import pl.michalbzowski.windband.application.dto.InviteOptionsDto;
 import pl.michalbzowski.windband.application.dto.MemberDto;
 import pl.michalbzowski.windband.application.query.member.GroupQueryService;
 import pl.michalbzowski.windband.application.query.member.MemberQueryService;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import pl.michalbzowski.windband.domain.event.EventType;
+
 import pl.michalbzowski.windband.domain.event.BandEvent;
+import pl.michalbzowski.windband.domain.band.Band;
+import pl.michalbzowski.windband.domain.event.PaymentType;
 import pl.michalbzowski.windband.domain.event.EventInvitationRepository;
 import pl.michalbzowski.windband.domain.event.EventParticipation;
 import pl.michalbzowski.windband.domain.event.EventRepository;
@@ -18,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -72,4 +80,28 @@ class EventQueryServiceTest {
                 null, null, null, null, true);
     }
 
+
+    @Test
+    void getApiEventDetail_eventFromAnotherBand_throwsIllegalStateException() {
+        Band own = Band.create("Wlasny Zespol", "wlasny-zespol");
+        BandEvent event = BandEvent.create("Koncert", LocalDate.now(), LocalTime.of(18, 0),
+                "Scena", EventType.CONCERT, own, PaymentType.FREE, BigDecimal.ZERO);
+        when(eventRepository.findById(42L)).thenReturn(Optional.of(event));
+
+        assertThatThrownBy(() -> service.getApiEventDetail(42L, 99L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("nie należy do zespołu");
+    }
+
+    @Test
+    void getApiEventDetail_withoutActiveBand_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> service.getApiEventDetail(42L, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void getApiEvents_withoutActiveBand_throwsIllegalArgumentException() {
+        assertThatThrownBy(() -> service.getApiEvents(null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

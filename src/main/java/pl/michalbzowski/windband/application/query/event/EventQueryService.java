@@ -12,6 +12,7 @@ import pl.michalbzowski.windband.application.dto.MemberDto;
 import pl.michalbzowski.windband.application.query.member.GroupQueryService;
 import pl.michalbzowski.windband.application.query.member.MemberQueryService;
 import pl.michalbzowski.windband.application.service.ConsentService;
+import pl.michalbzowski.windband.domain.band.Band;
 import pl.michalbzowski.windband.domain.event.BandEvent;
 import pl.michalbzowski.windband.domain.event.EventInvitationRepository;
 import pl.michalbzowski.windband.domain.event.EventRepository;
@@ -104,12 +105,44 @@ public class EventQueryService {
                 .toList();
     }
 
+    /**
+     * API: model odczytu pojedynczego wydarzenia; odrzuca wydarzenia cudzych zespołów (HTTP 409 w kontrolerze).
+     */
+    public EventDetailDto getApiEventDetail(Long id, Long bandId) {
+        if (bandId == null) {
+            throw new IllegalArgumentException("Brak aktywnego zespołu — nie można pobrać wydarzenia");
+        }
+        BandEvent event = eventRepository.findById(id)
+                .orElseThrow(() -> new EventNotFoundException(id));
+        Band band = event.getBand();
+        if (band == null || !bandId.equals(band.getId())) {
+            throw new IllegalStateException("Wydarzenie " + id + " nie należy do zespołu " + bandId);
+        }
+        return toEventDetailDto(event, bandId);
+    }
+
+    /**
+     * API: model odczytu wszystkich wydarzeń podanego zespołu (bez leniwych encji w odpowiedzi).
+     */
+    public List<EventDetailDto> getApiEvents(Long bandId) {
+        if (bandId == null) {
+            throw new IllegalArgumentException("Brak aktywnego zespołu — nie można pobrać listy wydarzeń");
+        }
+        return getAllEvents(bandId).stream()
+                .map(e -> toEventDetailDto(e, bandId))
+                .toList();
+    }
+
     public EventDetailDto getEventDetailById(Long id, Long bandId) {
         BandEvent event = eventRepository.findById(id)
                 .orElseThrow(() -> new EventNotFoundException(id));
+        return toEventDetailDto(event, bandId);
+    }
+
+    private EventDetailDto toEventDetailDto(BandEvent event, Long bandId) {
 
         // Load invitation statuses for this event
-        var invitations = invitationRepository.findByEventId(id);
+        var invitations = invitationRepository.findByEventId(event.getId());
         var invitationStatusByMember = new java.util.HashMap<Long, String>();
         for (var inv : invitations) {
             invitationStatusByMember.put(inv.getMember().getId(), inv.getStatus().name());
