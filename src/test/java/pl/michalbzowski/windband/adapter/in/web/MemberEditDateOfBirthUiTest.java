@@ -41,7 +41,11 @@ class MemberEditDateOfBirthUiTest extends UiTestBase {
 
             driver.findElement(By.cssSelector("input[name='firstName']")).sendKeys(firstName);
             driver.findElement(By.cssSelector("input[name='lastName']")).sendKeys(lastName);
-            driver.findElement(By.cssSelector("input[name='dateOfBirth']")).sendKeys(dob);
+            // <input type="date">: sendKeys w headless Chrome parsuje klawisze do niekanonicznego
+            // value (np. "0515-09-19") — w teście data idzie przez JS (wzorzec z kodingu standardów),
+            // co odpowiada wartości, jaką komituje picker przy użyciu przez człowieka.
+            ((JavascriptExecutor) driver).executeScript(
+                    "document.querySelector(\"input[name='dateOfBirth']\").value = arguments[0];", dob);
             driver.findElement(By.cssSelector("input[name='email']")).sendKeys(email);
             driver.findElement(By.cssSelector("form#member-form button.primary[type='submit']")).click();
 
