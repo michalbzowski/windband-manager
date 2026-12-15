@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import pl.michalbzowski.windband.application.security.CurrentUser;
 import pl.michalbzowski.windband.application.service.MemberWelcomeService;
 import pl.michalbzowski.windband.domain.band.Band;
@@ -51,8 +53,11 @@ public class MemberCommandService {
             member = memberRepository.save(member);
         }
 
-        // Send welcome email if needed
-        memberWelcomeService.sendWelcomeIfNeeded(member, band.getName(), currentUser);
+        // Send welcome email AFTER this transaction commits: the async worker inserts
+        // member_consents rows whose FK references the new member row, so dispatching
+        // inside the live transaction races with the commit (issue #354).
+        Member created = member;
+        dispatchAfterCommit(() -> memberWelcomeService.sendWelcomeIfNeeded(created, band.getName(), currentUser));
 
         return member;
     }
@@ -97,8 +102,10 @@ public class MemberCommandService {
         // the welcome email runs in an async thread with no Hibernate session).
         String teamName = member.getBand() != null ? member.getBand().getName() : null;
 
-        // Send welcome email if needed (only on update if email changed or first time)
-        memberWelcomeService.sendWelcomeIfNeeded(member, teamName, currentUser);
+        // Send welcome email if needed (only on update if email changed or first time),
+        // after commit (same FK-race rationale as createMember, issue #354).
+        Member saved = member;
+        dispatchAfterCommit(() -> memberWelcomeService.sendWelcomeIfNeeded(saved, teamName, currentUser));
 
         return member;
     }
@@ -164,6 +171,25 @@ public class MemberCommandService {
                 .orElseThrow(() -> new MemberNotFoundException(memberId));
 
         String teamName = member.getBand() != null ? member.getBand().getName() : null;
-        memberWelcomeService.sendWelcomeIfNeeded(member, teamName, currentUser);
+        dispatchAfterCommit(() -> memberWelcomeService.sendWelcomeIfNeeded(member, teamName, currentUser));
+    }
+
+    /**
+     * Runs {@code work} after the surrounding transaction commits, so that any
+     * rows created by this method (which other tables foreign-key against) are
+     * durable before the asynchronous welcome worker runs. If there is no active
+     * transaction on the current thread, the work runs immediately.
+     */
+    private void dispatchAfterCommit(Runnable work) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    work.run();
+                }
+            });
+        } else {
+            work.run();
+        }
     }
 }
