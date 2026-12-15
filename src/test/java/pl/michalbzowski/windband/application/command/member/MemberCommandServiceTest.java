@@ -15,6 +15,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.annotation.Commit;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import pl.michalbzowski.windband.BaseIntegrationTest;
 import pl.michalbzowski.windband.application.security.CurrentUser;
@@ -74,7 +76,8 @@ class MemberCommandServiceTest extends BaseIntegrationTest {
         // when
         commandService.createMember(cmd, 1L, currentUser);
 
-        // then
+        // then: dispatch happens after commit (#354) — trigger it as a commit would
+        runAfterCommitCallbacks();
         verify(memberWelcomeService).sendWelcomeIfNeeded(any(), any(), eq(currentUser));
     }
 
@@ -93,6 +96,7 @@ class MemberCommandServiceTest extends BaseIntegrationTest {
         commandService.createMember(cmd, 1L, currentUser);
 
         // then - mock bean intercepts the call, verify it was invoked
+        runAfterCommitCallbacks();
         verify(memberWelcomeService).sendWelcomeIfNeeded(any(), any(), any());
     }
 
@@ -120,8 +124,20 @@ class MemberCommandServiceTest extends BaseIntegrationTest {
 
         commandService.updateMember(updateCmd, currentUser);
 
-        // then
+        // then: dispatch happens after commit (#354) — trigger it as a commit would
+        runAfterCommitCallbacks();
         verify(memberWelcomeService).sendWelcomeIfNeeded(any(), any(), eq(currentUser));
+    }
+
+    /**
+     * The welcome dispatch is registered via TransactionSynchronization.afterCommit (#354),
+     * so in this (rolled-back) test transaction it fires only on commit. Triggering the
+     * registered callbacks emulates that commit without persisting any rows, keeping the
+     * suite's shared-DB isolation intact.
+     */
+    private static void runAfterCommitCallbacks() {
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(TransactionSynchronization::afterCommit);
     }
 
     // existing tests below...
