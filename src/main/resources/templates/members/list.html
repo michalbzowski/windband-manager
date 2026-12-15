@@ -121,8 +121,6 @@
                             <td data-label="Imię i nazwisko">
                                 <a th:href="@{/members/{id}/detail(id=${m.id})}"
                                    style="text-decoration: none; color: inherit; font-weight: 600;"
-                                   hx-target="#content" 
-                                   hx-swap="innerHTML transition:true"
                                    th:text="${m.firstName} + ' ' + ${m.lastName}">Jan Kowalski</a>
                             </td>
                             <td data-label="Wiek"><span th:text="${m.age}">35</span></td>
@@ -187,8 +185,6 @@
                             <td data-label="Imię i nazwisko">
                                 <a th:href="@{/members/{id}/detail(id=${m.id})}"
                                    style="text-decoration: none; color: inherit; font-weight: 600;"
-                                   hx-target="#content" 
-                                   hx-swap="innerHTML transition:true"
                                    th:text="${m.firstName} + ' ' + ${m.lastName}">Jan Kowalski</a>
                             </td>
                             <td data-label="Wiek"><span th:text="${m.age}">35</span></td>

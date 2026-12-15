@@ -13,9 +13,10 @@
         <!-- Header with back link and edit button -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
             <div style="display:flex; gap:0.5rem;">
-                <button class="outline small"
-                        th:hx-get="@{/members/{id}/edit(id=${member.id})}"
-                        hx-target="#content" hx-swap="innerHTML transition:true">✏️ Edytuj</button>
+                <!-- #267 AC5: pełna navigacja do formularza, nie htmx-swap fragmentu do #content —
+                     wstrzyknięcie fragmentu zjadało globalny pasek z menu (#dashboardHeader)
+                     po przejściu szczegóły → edycja. -->
+                <a th:href="@{/members/{id}/edit(id=${member.id})}" class="outline small" style="text-decoration:none; display:inline-block;" title="Edytuj dane członka">✏️ Edytuj</a>
                 <button th:if="${member.email != null and !member.email.isEmpty() and !member.emailConsentGiven}"
                         class="primary small"
                         data-member-id="${member.id}"

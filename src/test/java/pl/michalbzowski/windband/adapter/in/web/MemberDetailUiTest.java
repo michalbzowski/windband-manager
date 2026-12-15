@@ -142,10 +142,12 @@ class MemberDetailUiTest extends UiTestBase {
                     .as("Detail page should show assigned award item")
                     .contains("Award-" + unique);
 
-            // === STEP 6: Verify "Edytuj" button exists ===
-            WebElement editBtn = driver.findElement(
-                    By.xpath("//div[@id='member-detail-content']//button[contains(., 'Edytuj')]"));
-            assertThat(editBtn).isNotNull();
+            // === STEP 6: Verify "Edytuj" control exists (anchor -> full navigation; issue #267 AC5) ===
+            WebElement editLink = driver.findElement(
+                    By.xpath("//div[@id='member-detail-content']//a[contains(., 'Edytuj')]"));
+            assertThat(editLink.getAttribute("href"))
+                    .as("Edytuj on detail should link to /members/{id}/edit")
+                    .contains("/members/" + memberId + "/edit");
 
         } finally {
             // Cleanup (F2 S2: unified inventory rows — unassign before delete)
