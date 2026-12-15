@@ -181,7 +181,8 @@ public class MemberPageController {
     }
 
     @GetMapping("/{id}/detail")
-    public String memberDetail(@PathVariable Long id, @ModelAttribute("activeTeamId") Long activeTeamId, Model model) {
+    public String memberDetail(@PathVariable Long id, @ModelAttribute("activeTeamId") Long activeTeamId, Model model,
+                               jakarta.servlet.http.HttpServletRequest request) {
         if (activeTeamId == null) {
             return "redirect:/register";
         }
@@ -212,7 +213,10 @@ public class MemberPageController {
             model.addAttribute("awardAttributeValues", Map.of());
         }
         model.addAttribute("today", LocalDate.now());
-        return "members/detail :: member-detail-content";
+        if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
+            return "members/detail :: member-detail-content";
+        }
+        return "members/detail";
     }
 
     private List<InventoryItem> filterByType(List<InventoryItem> items, ItemType type) {
