@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/layout :: head(${member.firstName} + ' ' + ${member.lastName})}"></head>
+<head th:replace="~{fragments/layout :: head((${member.firstName} + ' ' + ${member.lastName}) + ' — Członkowie')}"></head>
 <body class="dashboard-page">
 <div th:replace="~{fragments/layout :: dialogs}"></div>
 
