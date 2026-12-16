@@ -194,7 +194,11 @@
                     return resp.json().then(function(result) {
                         document.getElementById('register-form').style.display = 'none';
                         document.getElementById('register-success').style.display = 'block';
-                        document.getElementById('success-team-name').textContent = result.teamSlug;
+                        // Issue #366: komunikat sukcesu pokazuje nazwę zespołu
+                        // (teamName z odpowiedzi 201), nigdy sluga. Fallback do
+                        // wartości pola formularza, gdyby odpowiedź nie zawierała teamName.
+                        document.getElementById('success-team-name').textContent =
+                            result.teamName || teamName.value.trim();
                     });
                 }
                 if (resp.status === 400) {
