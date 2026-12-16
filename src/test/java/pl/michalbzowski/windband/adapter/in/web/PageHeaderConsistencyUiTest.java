@@ -443,7 +443,7 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
             assertNoEmojiInElement(t);
         }
 
-        // Quick-link card titles (3 fixed: Dodaj członka, Zaplanuj spotkanie, Nowe zamówienie)
+        // Quick-link card titles (3 fixed since #364: Dodaj członka, Zaplanuj próbę, Dodaj zamówienie)
         List<WebElement> quickTitles = driver.findElements(By.cssSelector("header.ph-quick-title"));
         assertThat(quickTitles).as("dashboard should render 3 quick-link titles").hasSize(3);
         for (WebElement t : quickTitles) {
