@@ -73,6 +73,12 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto
+      protocol-header-https-value: https
+      internal-proxies: .*
   servlet:
     session:
       # Pentest P1 (A01 — brak CSRF + niebezpieczny cookie sesji):

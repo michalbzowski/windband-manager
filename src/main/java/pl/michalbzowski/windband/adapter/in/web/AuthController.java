@@ -157,17 +157,17 @@ public class AuthController {
 
             var userTeams = teamQueryService.getUserTeams(wu.getUserId());
 
-            return ResponseEntity.ok(Map.of(
-                    "userId", wu.getUserId(),
-                    "username", wu.getWbUsername(),
-                    "email", wu.getWbEmail(),
-                    "activeTeamId", activeTeamId,
-                    "activeTeamSlug", activeTeamSlug,
-                    "activeTeamRole", activeTeamRole,
-                    "teamIds", wu.getTeamIds(),
-                    "teams", userTeams,
-                    "hasTeam", activeTeamId != null
-            ));
+            var map = new java.util.LinkedHashMap<String, Object>();
+            map.put("userId", wu.getUserId());
+            map.put("username", wu.getWbUsername());
+            map.put("email", wu.getWbEmail());
+            map.put("activeTeamId", activeTeamId);
+            map.put("activeTeamSlug", activeTeamSlug);
+            map.put("activeTeamRole", activeTeamRole);
+            map.put("teamIds", wu.getTeamIds());
+            map.put("teams", userTeams);
+            map.put("hasTeam", activeTeamId != null);
+            return ResponseEntity.ok(map);
         }
         if (oidcUser != null) {
             return ResponseEntity.ok(Map.of(
