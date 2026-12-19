@@ -34,4 +34,23 @@ class GlobalExceptionHandlerTest {
         assertThat(error).doesNotContain("duplicate key");
         assertThat(error).doesNotContain("uq_composition_instruments_role");
     }
+
+    /**
+     * Issue #353 — catch-all MUST return a plain Polish message: previously the body was
+     * {@code ex.getMessage()}, so Java class names / internal paths from unhandled exceptions
+     * (e.g. NPE trace) reached toasts and inline error boxes verbatim. Stack stays in logs only.
+     */
+    @Test
+    @DisplayName("#353: nieobsłużony wyjątek → 500 'Wystąpił błąd'; treść wyjątku tylko w logu")
+    void unexpectedExceptionSurfacesAsPolish500WithoutRawMessage() {
+        RuntimeException ex = new RuntimeException(
+                "java.lang.NullPointerException at pl.michalbzowski.windband.application.SomeService.java:12");
+
+        ResponseEntity<Map<String, Object>> response = handler.handleGeneral(ex);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        String error = String.valueOf(response.getBody().get("error"));
+        assertThat(error).as("500 MUSI być ogólnym komunikatem PL, bez treści wyjątku")
+                .isEqualTo("Wystąpił błąd");
+    }
 }

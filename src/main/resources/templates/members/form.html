@@ -166,6 +166,37 @@
         box.hidden = true;
     }
 
+    // #353 — guard po stronie klienta (propozycja z issue): pola dat muszą być poprawne
+    // w formacie RRRR-MM-DD ZANIM payload opuści przeglądarkę. Pole <input type="date">
+    // zwykle chroni się samo (własny komunikat przeglądarki), ale wartość może trafić
+    // do formularza programistycznie/devtools — wtedy sprawdzamy format i zakres roku
+    // i od razu mówimy po polsku, zamiast dawać serverowi zepsuty string do deserializacji.
+    var MEMBER_DATE_INPUTS = [
+        "input[name='dateOfBirth']",
+        "input[name='joinedDate']",
+        "input[name='resignedDate']"
+    ];
+    var MEMBER_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+
+    function validateMemberDateFields(container) {
+        for (var i = 0; i < MEMBER_DATE_INPUTS.length; i++) {
+            var el = container.querySelector(MEMBER_DATE_INPUTS[i]);
+            if (!el || !el.value) { continue; } // puste pole — serwer waliduje własnym komunikatem
+            var parts = el.value.split('-');
+            var year = parseInt(parts[0], 10);
+            if (!MEMBER_DATE_FORMAT.test(el.value) || isNaN(year) || year < 1900 || year > 2100) {
+                el.focus();
+                if (typeof Toast !== 'undefined' && Toast.error) {
+                    Toast.error('Data musi być w formacie RRRR-MM-DD (np. 1985-04-15)');
+                } else {
+                    showMemberFormServerError('Data musi być w formacie RRRR-MM-DD (np. 1985-04-15)');
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
     // Guard: prevent duplicate event listeners when form is reloaded via htmx
     if (!window._memberFormHandlerAttached) {
         window._memberFormHandlerAttached = true;
@@ -173,6 +204,9 @@
             if (e.target.id === 'member-form') {
                 e.preventDefault();
                 var form = e.target;
+                // #353: zepsuta data (np. 5-cyfrowy rok) NIGDY nie opuszcza przeglądarki —
+                // klient mówi po polsku, zanim serwer musiałby tłumaczyć błąd deserializacji.
+                if (!validateMemberDateFields(form)) { return; }
                 var memberId = form.getAttribute('data-member-id');
                 var activeTeamId = form.getAttribute('data-active-team-id');
                 var url = memberId ? '/api/members/' + memberId : '/api/members';

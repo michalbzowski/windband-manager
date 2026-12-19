@@ -238,7 +238,11 @@ class ToastUiTest extends UiTestBase {
         String lastName = "TestLast" + unique;
         driver.findElement(By.cssSelector("input[name='firstName']")).sendKeys(firstName);
         driver.findElement(By.cssSelector("input[name='lastName']")).sendKeys(lastName);
-        driver.findElement(By.cssSelector("input[name='dateOfBirth']")).sendKeys("1990-05-15");
+        // <input type="date">: sendKeys w headless Chrome parsuje klawisze do niekanonicznego
+        // value (np. "0515-09-19") — data idzie przez JS (wzorzec z kodingu standardów),
+        // co odpowiada wartości, jaką komituje picker przy użyciu przez człowieka.
+        ((JavascriptExecutor) driver).executeScript(
+                "document.querySelector(\"input[name='dateOfBirth']\").value = arguments[0];", "1990-05-15");
 
         // Submit via the primary button
         driver.findElement(By.cssSelector("form#member-form button.primary[type='submit']")).click();

@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -224,9 +225,41 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception ex) {
         // A 500 with no log was unreadable in production (US-7.11 debugging); every unexpected
         // failure now leaves a stack trace behind.
+        // Issue #353: the RAW exception text went verbatim into the response body and from
+        // there straight into the UI toast/inline box ("Cannot deserialize ... java.time.LocalDate
+        // ... at index 0"). Client body is now a fixed PL phrase — the full detail stays
+        // server-side, where it belongs.
         log.error("Unhandled exception surfaced to the client as 500", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(errorBody(ex.getMessage()));
+                .body(errorBody("Wystąpił błąd"));
+    }
+
+    /**
+     * Issue #353: nieczytelne ciało żądania (np. 5-cyfrowy rok w dacie "61101-02-20" przy
+     * deserializacji LocalDate) wpadał do catch-all → 500 z surową wiadomością Jacksona/Java,
+     * która trafiała dosłownie do komunikatu UI. To błąd wejścia klienta → jednolity kontrakt
+     * 400 z wiadomością PL; nazwy klas, indeksy i stack zostają wyłącznie w logach serwera.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        // #353: surowa wiadomość (z nazwami klas/kontechem Jacksona) tylko dla logów — nigdy
+        // w ciało odpowiedzi.
+        log.warn("Nieczytelne ciało żądania → 400: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(errorBody("Nieprawidłowy format danych — sprawdź poprawność pól, np. daty w formacie RRRR-MM-DD."));
+    }
+
+    /**
+     * Issue #353: niepoprawny parametr ścieżki/query (np. PUT /api/members/abc przy oczekiwanej
+     * Long) to ta sama rodzina błędów wejścia klienta — 400 z jednolitą wiadomością PL,
+     * a nie surowe "Failed to convert value ... java.lang.String" ze stacku.
+     */
+    @ExceptionHandler(org.springframework.beans.TypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(
+            org.springframework.beans.TypeMismatchException ex) {
+        log.warn("Niepoprawny parametr żądania → 400: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(errorBody("Nieprawidłowy format danych — sprawdź poprawność pól, np. daty w formacie RRRR-MM-DD."));
     }
 
     private Map<String, Object> errorBody(String message) {
