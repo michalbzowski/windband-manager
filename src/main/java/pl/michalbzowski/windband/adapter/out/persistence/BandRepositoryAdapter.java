@@ -45,6 +45,11 @@ public class BandRepositoryAdapter implements BandRepository {
     }
 
     @Override
+    public boolean existsByName(String name) {
+        return springDataRepo.existsByName(name);
+    }
+
+    @Override
     public List<Band> findAll() {
         return springDataRepo.findAll();
     }

@@ -38,6 +38,9 @@ public class TeamRegistrationService {
         if (bandRepository.existsBySlug(cmd.getTeamSlug())) {
             throw new IllegalArgumentException("Team slug already taken: " + cmd.getTeamSlug());
         }
+        if (bandRepository.existsByName(cmd.getTeamName())) {
+            throw new IllegalArgumentException("Nazwa zespołu już istnieje");
+        }
         if (appUserRepository.existsByUsername(cmd.getAdminUsername())) {
             throw new IllegalArgumentException("Username already taken: " + cmd.getAdminUsername());
         }
@@ -145,6 +148,11 @@ public class TeamRegistrationService {
         // Validate slug uniqueness
         if (bandRepository.existsBySlug(teamSlug)) {
             throw new IllegalArgumentException("Team slug already taken: " + teamSlug);
+        }
+        // Validate name uniqueness (bands.name UNIQUE — bez tego insert kończy się
+        // DataIntegrityViolationException i generycznym, mylącym 409)
+        if (bandRepository.existsByName(teamName)) {
+            throw new IllegalArgumentException("Nazwa zespołu już istnieje");
         }
 
         // Validate user exists
