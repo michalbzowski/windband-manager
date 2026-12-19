@@ -15,6 +15,7 @@ import pl.michalbzowski.windband.application.query.attention.AttentionItemCollec
 import pl.michalbzowski.windband.application.query.band.BandQueryService;
 import pl.michalbzowski.windband.application.query.band.MemberAttributeQueryService;
 import pl.michalbzowski.windband.application.query.event.EventQueryService;
+import pl.michalbzowski.windband.application.query.inventory.InventoryNeedQueryService;
 import pl.michalbzowski.windband.application.query.inventory.UnifiedInventoryItemQueryService;
 import pl.michalbzowski.windband.application.query.member.MemberQueryService;
 import pl.michalbzowski.windband.application.query.rehearsal.RehearsalQueryService;
@@ -63,6 +64,9 @@ class SelfRegistrationRedirectTest {
     // Mock every service PageController injects via @RequiredArgsConstructor.
     @MockBean
     private MemberQueryService memberQueryService;
+
+    @MockBean
+    private InventoryNeedQueryService inventoryNeedQueryService;
 
     @MockBean
     private RehearsalQueryService rehearsalQueryService;

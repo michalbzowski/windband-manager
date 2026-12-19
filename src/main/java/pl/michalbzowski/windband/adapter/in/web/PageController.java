@@ -13,6 +13,7 @@ import pl.michalbzowski.windband.application.query.band.BandQueryService;
 import pl.michalbzowski.windband.application.query.band.MemberAttributeQueryService;
 import pl.michalbzowski.windband.application.dto.UpcomingItemDto;
 import pl.michalbzowski.windband.application.query.event.EventQueryService;
+import pl.michalbzowski.windband.application.query.inventory.InventoryNeedQueryService;
 import pl.michalbzowski.windband.application.query.inventory.UnifiedInventoryItemQueryService;
 import pl.michalbzowski.windband.application.query.member.MemberQueryService;
 import pl.michalbzowski.windband.application.query.rehearsal.RehearsalQueryService;
@@ -35,6 +36,7 @@ public class PageController {
     private final RehearsalQueryService rehearsalQueryService;
     private final EventQueryService eventQueryService;
     private final UnifiedInventoryItemQueryService inventoryQueryService;
+    private final InventoryNeedQueryService inventoryNeedQueryService;
     private final BandQueryService bandQueryService;
     private final TeamQueryService teamQueryService;
     private final MemberAttributeQueryService attributeQueryService;
@@ -109,8 +111,8 @@ public class PageController {
         // Events - używamy countBetween
         long upcomingEvents = eventQueryService.getEventCountBetween(today, LocalDate.of(2099, 12, 31), activeTeamId);
 
-        // Inventory (legacy order/uniform/instrument model removed in F2 S1 — unified in S2/S3)
-        long activeOrders = 0L;
+        // Inventory (#364): licznik aktywnych zamówień = otwarte potrzeby (NEW..IN_PROGRESS)
+        long activeOrders = inventoryNeedQueryService.countActiveNeeds(activeTeamId);
         pl.michalbzowski.windband.domain.inventory.ItemType uniformType = pl.michalbzowski.windband.domain.inventory.ItemType.UNIFORM;
         pl.michalbzowski.windband.domain.inventory.ItemType instrumentType = pl.michalbzowski.windband.domain.inventory.ItemType.INSTRUMENT;
         long totalUniforms = inventoryQueryService.getItemsByBandAndType(activeTeamId, uniformType).size();

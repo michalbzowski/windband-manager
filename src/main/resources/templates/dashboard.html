@@ -263,18 +263,21 @@
         <div class="quick-grid">
             <article>
                 <header class="ph-quick-title"><th:block th:insert="~{fragments/icons :: plus}"></th:block><strong>Dodaj członka</strong></header>
-                <p>Dodaj nowego członka do zespołu.</p>
-                <footer><a th:href="@{/members/new}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Nowy członek</a></footer>
+                <p>Dodawaj kolejne osoby do składu.</p>
+                <div class="stat-value-row"><span th:text="${activeMembers}">0</span><small>aktywnych w zespole</small></div>
+                <footer><a th:href="@{/members/new}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Dodaj członka</a></footer>
             </article>
             <article>
-                <header class="ph-quick-title"><th:block th:insert="~{fragments/icons :: calendar}"></th:block><strong>Zaplanuj spotkanie</strong></header>
-                <p>Dodaj nową próbę do kalendarza.</p>
-                <footer><a th:href="@{/rehearsals/new}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Nowa próba</a></footer>
+                <header class="ph-quick-title"><th:block th:insert="~{fragments/icons :: calendar}"></th:block><strong>Zaplanuj próbę</strong></header>
+                <p>Dodawaj kolejne terminy do kalendarza.</p>
+                <div class="stat-value-row"><span th:text="${rehearsalsThisWeek}">0</span><small>zaplanowanych w tym tygodniu</small></div>
+                <footer><a th:href="@{/rehearsals/new}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Zaplanuj próbę</a></footer>
             </article>
             <article>
-                <header class="ph-quick-title"><th:block th:insert="~{fragments/icons :: box}"></th:block><strong>Nowe zamówienie</strong></header>
+                <header class="ph-quick-title"><th:block th:insert="~{fragments/icons :: box}"></th:block><strong>Dodaj zamówienie</strong></header>
                 <p>Złóż zamówienie na ekwipunek lub instrument.</p>
-                <footer><a th:href="@{/inventory}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Zamówienie</a></footer>
+                <div class="stat-value-row"><span th:text="${activeOrders}">0</span><small>aktywnych zamówień</small></div>
+                <footer><a th:href="@{/inventory}" hx-target="#content" hx-swap="innerHTML transition:true" role="button" class="secondary outline">Dodaj zamówienie</a></footer>
             </article>
         </div>
     </section>
