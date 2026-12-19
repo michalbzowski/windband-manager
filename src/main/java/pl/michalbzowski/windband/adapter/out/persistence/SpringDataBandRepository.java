@@ -12,4 +12,6 @@ public interface SpringDataBandRepository extends JpaRepository<Band, Long> {
     Optional<Band> findBySlug(String slug);
 
     boolean existsBySlug(String slug);
+
+    boolean existsByName(String name);
 }

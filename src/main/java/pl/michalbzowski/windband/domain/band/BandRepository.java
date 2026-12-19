@@ -17,6 +17,8 @@ public interface BandRepository {
 
     boolean existsBySlug(String slug);
 
+    boolean existsByName(String name);
+
     List<Band> findAll();
 
     void delete(Band band);
