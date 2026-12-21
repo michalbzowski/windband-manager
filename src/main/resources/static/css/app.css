@@ -4693,8 +4693,15 @@ button.secondary.danger:focus-visible {
     }
 }
 
-/* #369 — opis funkcji widoku w ujednoliczonym nagłówku (page-header v2) */
-.page-header {
+/* #369 — opis funkcji widoku w ujednoliczonym nagłówku (page-header v2).
+   Wrap dotyczy wyłącznie wariantów v2a/v2c, które niosą klasę page-header-v2
+   (dodaną w ich <nav>): to one mają opis pod tytułem i dłuższe akcje.
+   Belki A/B/C nigdy nie powinny wrapować — muszą pozostać jedno-liniowe z tytułem
+   skróconym ellipsis (.detail-title: flex-grow + min-width:0). Globalne
+   .page-header { flex-wrap } sprawiło, że ⋮ w widokach szczegółów przesuwał się na drugą
+   linię, a menu zakotwiczone right:0 otwierało się częściowo poza ekranem.
+   Guard regresyjny: PageHeaderMobileWrapUiTest (375×812). */
+.page-header-v2 {
     flex-wrap: wrap;
 }
 

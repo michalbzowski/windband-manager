@@ -919,6 +919,20 @@
                     });
                     menu.classList.toggle('open', open);
                     trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    if (open) {
+                        // Clamp otwartego menu do viewportu (mobile): gdy ⋮ stoi blisko
+                        // lewej krawędzi belki, kotwica right:0 wysuwa panel poza ekran.
+                        // Doklejamy panel w całości do zewnętrznego obramowania.
+                        var box = menu.getBoundingClientRect();
+                        var vw = window.innerWidth;
+                        var dx = 0;
+                        if (box.left < 0) {
+                            dx = 4 - box.left;
+                        } else if (box.right > vw) {
+                            dx = (vw - 4) - box.right;
+                        }
+                        menu.style.transform = dx ? 'translateX(' + Math.round(dx) + 'px)' : '';
+                    }
                 });
             }
 
