@@ -377,20 +377,20 @@
         <ul class="nav-primary">
             <li>
                 <a th:href="@{/}" hx-target="#content" hx-swap="innerHTML transition:true" aria-label="Podsumowanie">
-                    <span class="nav-icon" aria-hidden="true">🏠</span>
-                    <span class="nav-label">Podsumowanie</span>
+                    <span class="nav-icon" aria-hidden="true"><span class="ni ni-gauge"></span></span>
+                    <span class="nav-label"><span class="ni ni-gauge"></span> Podsumowanie</span>
                 </a>
             </li>
             <li>
                 <a th:href="@{/meetings}" hx-target="#content" hx-swap="innerHTML transition:true" aria-label="Spotkania i wydarzenia">
-                    <span class="nav-icon" aria-hidden="true">📅</span>
-                    <span class="nav-label">Kalendarz</span>
+                    <span class="nav-icon" aria-hidden="true"><span class="ni ni-calendar"></span></span>
+                    <span class="nav-label"><span class="ni ni-calendar"></span> Kalendarz</span>
                 </a>
             </li>
             <li>
                 <a th:href="${activeTeamId} != null ? @{/bands/{bandId}/compositions(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" aria-label="Utwory">
-                    <span class="nav-icon" aria-hidden="true">🎼</span>
-                    <span class="nav-label">Utwory</span>
+                    <span class="nav-icon" aria-hidden="true"><span class="ni ni-music"></span></span>
+                    <span class="nav-label"><span class="ni ni-music"></span> Utwory</span>
                 </a>
             </li>
         </ul>
@@ -438,43 +438,43 @@
             <div class="app-modal-body">
                 <p class="app-modal-section">Najczęściej używane</p>
                 <ul>
-                    <li><a th:href="@{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>🏠 Podsumowanie</a></li>
-                    <li><a th:href="@{/meetings}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>📅 Kalendarz</a></li>
+                    <li><a th:href="@{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-gauge"></span> Podsumowanie</a></li>
+                    <li><a th:href="@{/meetings}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-calendar"></span> Kalendarz</a></li>
                 </ul>
 
                 <p class="app-modal-section">Zarządzanie zespołem</p>
                 <ul>
-                    <li><a th:href="@{/members}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>👥 Członkowie</a></li>
-                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/groups}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>👥 Grupy</a></li>
-                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/tags}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>🏷 Tagi</a></li>
-                    <li sec:authorize="isAuthenticated()"><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/compositions(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>🎼 Utwory</a></li>
+                    <li><a th:href="@{/members}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-people"></span> Członkowie</a></li>
+                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/groups}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-group"></span> Grupy</a></li>
+                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/tags}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-tag"></span> Tagi</a></li>
+                    <li sec:authorize="isAuthenticated()"><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/compositions(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-music"></span> Utwory</a></li>
                     <!-- Inwentaryzacja wydzielona do zewnętrznej usługi windband-inventory
                          (decyzja B11: kierunek WM -> inventory, nowa karta). URL per
                          środowisko: app.inventory-url (prod: INVENTORY_URL, local: :5173). -->
-                    <li><a id="nav-inventory-external" th:href="${inventoryExternalUrl}" target="_blank" rel="noopener" data-close>📦 Inwentaryzacja</a></li>
-                    <li><a th:href="@{/inventory}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>📦 Zasoby</a></li>
+                    <li><a id="nav-inventory-external" th:href="${inventoryExternalUrl}" target="_blank" rel="noopener" data-close><span class="ni ni-box"></span> Inwentaryzacja</a></li>
+                    <li><a th:href="@{/inventory}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-award"></span> Zasoby</a></li>
                 </ul>
 
                 <p class="app-modal-section">Wgląd</p>
                 <ul>
-                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/reports}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>📈 Raporty</a></li>
+                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/reports}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-clipboard"></span> Raporty</a></li>
                 </ul>
 
-                <p class="app-modal-section" sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')">Administracja</p>
+                <p class="app-modal-section" sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><span class="ni ni-cog"></span> Administracja</p>
                 <ul sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')">
-                    <li><a th:href="@{/admin/system-admins}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>⚙️ Admini</a></li>
-                    <li><a th:href="@{/band/inventory-attributes(type='MEMBER')}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>⚙️ Atrybuty</a></li>
-                    <li><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/instrument-roles(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>🎼 Instrument → role</a></li>
-                    <li><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/booklets(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>📖 Książeczki</a></li>
+                    <li><a th:href="@{/admin/system-admins}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-cog"></span> Admini</a></li>
+                    <li><a th:href="@{/band/inventory-attributes(type='MEMBER')}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-cog"></span> Atrybuty</a></li>
+                    <li><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/instrument-roles(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-cog"></span> Instrument → role</a></li>
+                    <li><a th:href="${activeTeamId} != null ? @{/bands/{bandId}/booklets(bandId=${activeTeamId})} : @{/}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-book"></span> Książeczki</a></li>
                 </ul>
 
                 <p class="app-modal-section">Konto</p>
                 <ul>
-                    <li><a id="nav-llm-keys" th:href="@{/llm-keys}" hx-target="#content" hx-swap="innerHTML transition:true" data-close>🔑 Klucze AI</a></li>
-                    <li><a href="/register" hx-target="#content" hx-swap="innerHTML transition:true" data-close>➕ Nowy zespół</a></li>
+                    <li><a id="nav-llm-keys" th:href="@{/llm-keys}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-key"></span> Klucze AI</a></li>
+                    <li><a href="/register" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-plus"></span> Nowy zespół</a></li>
                     <li>
                         <form th:action="@{/api/auth/logout}" method="POST" data-close>
-                            <button type="submit" class="app-modal-logout">🚪 Wyloguj</button>
+                            <button type="submit" class="app-modal-logout"><span class="ni ni-logout"></span> Wyloguj</button>
                         </form>
                     </li>
                 </ul>
