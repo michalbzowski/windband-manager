@@ -16,12 +16,23 @@
                 <!-- #267 AC5: pełna navigacja do formularza, nie htmx-swap fragmentu do #content —
                      wstrzyknięcie fragmentu zjadało globalny pasek z menu (#dashboardHeader)
                      po przejściu szczegóły → edycja. -->
-                <a th:href="@{/members/{id}/edit(id=${member.id})}" class="outline small" style="text-decoration:none; display:inline-block;" title="Edytuj dane członka">✏️ Edytuj</a>
-                <button th:if="${member.email != null and !member.email.isEmpty() and !member.emailConsentGiven}"
+                <!-- Issue #363: akcje modyfikujące (edycja) ukryte dla nieaktywnego członka —
+                     widok „Nieaktywny” musi oferować spójny, jasny zestaw operacji. -->
+                <a th:if="${member.active}" th:href="@{/members/{id}/edit(id=${member.id})}" class="outline small" style="text-decoration:none; display:inline-block;" title="Edytuj dane członka">✏️ Edytuj</a>
+                <!-- Issue #362: przycisk teraz działa (jawnie zdefiniowana sendWelcomeEmail →
+                     istniejacy endpoint resend-welcome + czytelny toast); ukryty dla nieaktywnych (#363). -->
+                <button th:if="${member.email != null and !member.email.isEmpty() and !member.emailConsentGiven and member.active}"
                         class="primary small"
-                        data-member-id="${member.id}"
+                        th:data-member-id="${member.id}"
                         onclick="sendWelcomeEmail(this)">📧 Wyślij prośbę o zgodę</button>
             </div>
+        </div>
+
+        <!-- Issue #363: jawna reguła dla widoku nieaktywnego członka. -->
+        <div th:unless="${member.active}" class="role-status-inactive" role="status"
+             style="margin-bottom:1rem; padding:.65rem .9rem; border-left:.3rem solid #dc3545; background:rgba(220,53,69,.07); border-radius:.4rem;">
+            <strong>Uwaga:</strong> ten członek jest <strong>nieaktywny</strong> — akcje modyfikujące
+            (edycja danych, prośba o zgodę) są ukryte.
         </div>
 
         <!-- Member basic info card -->
@@ -166,6 +177,21 @@
             </table>
         </article>
     </div>
+
+    <script th:inline="none">
+        // Issue #362: przycisk „Wyślij prośbę o zgodę" wywoływał funkcję, której ANI JEDEN plik
+        // nie definiował — każde kliknięcie ginęło w ReferenceError, żądanie nigdy nie opuszczało
+        // przeglądarki. Teraz: istniejący endpoint POST /api/members/{id}/resend-welcome i
+        // czytelny toast z realnym wynikiem transportu e-mail (fetchWithToast).
+        function sendWelcomeEmail(btn) {
+            var memberId = btn ? btn.dataset.memberId : null;
+            if (!memberId) { console.warn('sendWelcomeEmail: brak data-member-id'); return; }
+            fetchWithToast(
+                '/api/members/' + memberId + '/resend-welcome',
+                { method: 'POST', credentials: 'same-origin' }
+            );
+        }
+    </script>
     </section>
 </main>
 
