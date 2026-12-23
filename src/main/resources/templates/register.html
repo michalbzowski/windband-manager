@@ -47,7 +47,7 @@
                             <input type="text" id="teamName" name="teamName"
                                    placeholder="np. Zespół Wojkowice Kościelne"
                                    required minlength="2" maxlength="128"
-                                   oninput="generateSlug(this.value)">
+                                   oninput="generateSlug(this.value); validateTeamName(this)">
                             <small>Nazwa wyświetlana w systemie (2-128 znaków)</small>
                             <small id="teamName-error" class="field-error" style="display:none;color:#dc3545;"></small>
                         </label>
@@ -62,6 +62,7 @@
                             <small>URL-friendly: małe litery, cyfry, myślniki (3-64 znaki)</small>
                             <small id="teamSlug-error" class="field-error" style="display:none;color:#dc3545;"></small>
                             <small id="teamSlug-status" style="display:none;"></small>
+                            <small id="teamSlug-cut" style="display:none; color:#b58900;"></small>
                         </label>
                     </div>
                 </fieldset>
@@ -104,19 +105,31 @@
     // ==================== WALIDACJA ====================
 
     function generateSlug(name) {
-        const slug = name.toLowerCase()
+        const trimmed = name.toLowerCase()
             .replace(/ą/g, 'a').replace(/ć/g, 'c').replace(/ę/g, 'e')
             .replace(/ł/g, 'l').replace(/ń/g, 'n').replace(/ó/g, 'o')
             .replace(/ś/g, 's').replace(/ź/g, 'z').replace(/ż/g, 'z')
             .replace(/[^a-z0-9-]/g, '-')
             .replace(/-+/g, '-')
-            .replace(/^-|-$/g, '')
-            .substring(0, 64);
+            .replace(/^-|-$/g, '');
+        const slug = trimmed.substring(0, 64);
 
         const slugInput = document.getElementById('teamSlug');
         if (!slugInput.dataset.userEdited) {
             slugInput.value = slug;
             validateSlug(slugInput);
+        }
+        // Issue #368 — earlier the slug was silently truncated to 64 chars and the user found out
+        // only after submit (toast 500/422). Live notice in a DEDICATED element, set AFTER
+        // validateSlug() (which resets #teamSlug-error/#teamSlug-status to its own state).
+        const cut = document.getElementById('teamSlug-cut');
+        if (cut) {
+            if (trimmed.length > 64) {
+                cut.textContent = 'Uwaga: slug przekracza 64 znaki — wyświetlona wartość została obcięta.';
+                cut.style.display = 'inline';
+            } else {
+                cut.style.display = 'none';
+            }
         }
     }
 
@@ -152,6 +165,23 @@
         return true;
     }
 
+    // Issue #368 — live inline validation of the team-name length while typing
+    // (before the fix the user learned about it only after submit).
+    function validateTeamName(input) {
+        const error = document.getElementById('teamName-error');
+        if (!error || !input) return true;
+        const value = input.value.trim();
+        if (value.length === 0 || (value.length >= 2 && value.length <= 128)) {
+            error.style.display = 'none';
+            return true;
+        }
+        error.textContent = value.length < 2
+            ? 'Nazwa jest za krótka — minimum 2 znaki.'
+            : 'Nazwa jest za długa — maksimum 128 znaków.';
+        error.style.display = 'block';
+        return false;
+    }
+
     // ==================== TWORZENIE ZESPOŁU ====================
     function doCreateTeam(event) {
         event.preventDefault();
@@ -164,9 +194,11 @@
 
         let valid = true;
 
-        if (!teamName.value || teamName.value.length < 2) {
+        if (!teamName.value.trim()) {
             document.getElementById('teamName-error').textContent = 'Nazwa zespołu jest wymagana (min. 2 znaki)';
             document.getElementById('teamName-error').style.display = 'block';
+            valid = false;
+        } else if (!validateTeamName(teamName)) {
             valid = false;
         }
 
