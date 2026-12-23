@@ -1,5 +1,7 @@
 package pl.michalbzowski.windband.adapter.in.web;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
@@ -8,6 +10,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.beans.factory.annotation.Autowired;
 import pl.michalbzowski.windband.UiTestBase;
+import pl.michalbzowski.windband.util.PlDateFormatter;
 import pl.michalbzowski.windband.domain.band.Band;
 import pl.michalbzowski.windband.domain.band.BandRepository;
 import pl.michalbzowski.windband.domain.inventory.*;
@@ -126,7 +129,7 @@ class MemberDetailUiTest extends UiTestBase {
                     .contains(firstName + " " + lastName);
             assertThat(pageContent)
                     .as("Detail page should show date of birth")
-                    .contains("15-05-1990");
+                    .contains(PlDateFormatter.full(LocalDate.of(1990, 5, 15)));
             assertThat(pageContent)
                     .as("Detail page should show instrument")
                     .contains("DetailInst" + unique);

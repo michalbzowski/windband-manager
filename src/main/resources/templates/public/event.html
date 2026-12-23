@@ -106,7 +106,7 @@
 
             <p>
                 <strong>📅 Data:</strong>
-                <span th:text="${#temporals.format(event.eventDate, 'dd.MM.yyyy')}">01.01.2025</span>
+                <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(event.eventDate)}">01.01.2025</span>
             </p>
             <p th:if="${event.eventTime}">
                 <strong>🕐 Godzina:</strong>

@@ -175,8 +175,8 @@
                             <span class="file-meta">
                                 <span th:text="${T(pl.michalbzowski.windband.util.ByteSizeFormatter).human(f.sizeBytes)}">1.4 MB</span>
                                 <span th:if="${f.pageCount != null}" class="meta-pages"> · <span th:text="${f.pageCount}"></span> stron</span>
-                                <span th:if="${f.createdAt != null}" class="meta-date"> · <span th:text="${#temporals.format(f.createdAt, 'dd.MM.yyyy')}"></span></span>
-                                <span th:if="${f.replacedAt != null}" class="meta-replaced"> · wymieniono <span th:text="${#temporals.format(f.replacedAt, 'dd.MM.yyyy')}"></span></span>
+                                <span th:if="${f.createdAt != null}" class="meta-date"> · <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(f.createdAt)}"></span></span>
+                                <span th:if="${f.replacedAt != null}" class="meta-replaced"> · wymieniono <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(f.replacedAt)}"></span></span>
                             </span>
 
                             <span class="file-actions" role="toolbar" aria-label="Akcje pliku">

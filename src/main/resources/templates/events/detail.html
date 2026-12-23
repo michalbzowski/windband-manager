@@ -300,7 +300,7 @@
             <tbody>
             <tr th:each="r : ${run.rows}" style="border-top:1px solid var(--pico-muted-border-color); font-size:0.9rem;">
                 <td data-label="Data" style="padding:0.25rem 0; white-space:nowrap;"
-                    th:text="${#temporals.format(r.sentAt, 'yyyy-MM-dd HH:mm', #locale)}">2026-10-03 18:00</td>
+                    th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(r.sentAt)}">2026-10-03 18:00</td>
                 <td data-label="Muzyk" style="padding:0.25rem 0;" th:text="${r.deliveredTo}">Jan Kowalski</td>
                 <td data-label="E-mail" style="padding:0.25rem 0;"
                     th:text="${r.recipientEmail == null} ? '' : ${r.recipientEmail}">jan@test.com</td>
