@@ -3,7 +3,7 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${title} + ' — Team Manager'">Team Manager</title>
+    <title th:text="${title} + ' — Band Manager'">Band Manager</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script th:src="@{/js/htmx.min.js}"></script>
@@ -526,7 +526,7 @@
 
     <footer th:fragment="footer" class="container">
         <hr>
-        <small>Team Manager &copy; 2025 Michał Bzowski<span th:if="${@buildInfoStatus.isApiEnabled()}"> | </span><span id="build-version" th:text="${@buildInfoStatus.isApiEnabled()} ? '...' : ''"></span></small>
+        <small>Band Manager &copy; <span th:text="${T(java.time.Year).now().value}">2026</span> Michał Bzowski<span th:if="${@buildInfoStatus.isApiEnabled()}"> | </span><span id="build-version" th:text="${@buildInfoStatus.isApiEnabled()} ? '...' : ''"></span></small>
     </footer>
 
 <th:block th:fragment="footer-scripts">

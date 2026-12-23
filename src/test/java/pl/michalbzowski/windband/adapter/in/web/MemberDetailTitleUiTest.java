@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * przeglądarki widoczna była sama ikona aplikacji (🐴 favicon).
  *
  * <p>AC1 — pełne załadowanie (bez HX-Request) zwraca pełny dokument HTML
- * z tytułem: {imię} {nazwisko} — Członkowie — Team Manager.
+ * z tytułem: {imię} {nazwisko} — Członkowie — Band Manager.
  * <p>AC2 — żądanie HTMX (HX-Request: true) nadal zwraca goły fragment
  * treści do swapu (bez &lt;title&gt;/&lt;head&gt;), jak przed zmianą.
  */
@@ -37,7 +37,7 @@ class MemberDetailTitleUiTest extends UiTestBase {
 
         // Tytuł karty przeglądarki: imię + nazwisko + sekcja + nazwa produktu.
         String title = driver.getTitle();
-        assertThat(title).isEqualTo("Tytus Członkowicz — Członkowie — Team Manager");
+        assertThat(title).isEqualTo("Tytus Członkowicz — Członkowie — Band Manager");
 
         // Dokument jest pełny (renderowany jak strona aplikacji, nie goły fragment):
         // arkusz stylów podpięty + zawartość karty członka widoczna.
@@ -46,6 +46,28 @@ class MemberDetailTitleUiTest extends UiTestBase {
         assertThat(hasStylesheet).isTrue();
 
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("#member-detail-content")));
+    }
+
+    @Test
+    void footerShowsProductNameAndCurrentYear_notStale2025() {
+        // Issue #359: stopka musiała mieć spójną nazwę produktu i aktualny rok
+        // wcześniej stało w niej „© 2025” niezależnie od daty.
+        loginAndNavigateTo("/members");
+        driver.get(baseUrl() + "/");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        String footerText = wait.until(d -> {
+            var el = d.findElement(By.cssSelector("footer small"));
+            return el.getText();
+        });
+
+        int year = LocalDate.now().getYear();
+        assertThat(footerText)
+                .as("stopka: nazwa produktu z brandingu + bieżący rok (issue #359)")
+                .contains("Band Manager")
+                .contains(Integer.toString(year));
+        if (year != 2025) {
+            assertThat(footerText).as("przestarzały rok © 2025 nie może zostać w stopce").doesNotContain("© 2025");
+        }
     }
 
     @Test
