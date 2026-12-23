@@ -4728,3 +4728,11 @@ button.secondary.danger:focus-visible {
     margin-top: 1rem;
     scroll-margin-top: 5rem;
 }
+
+/* Issue #161: spójny rząd akcji formularza (zamiast inline style per szablon). */
+.form-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+
+/* issue #161 — etykieta kwoty płatności ukryta dla FREE; togglePaymentAmount() przestawia klasę */
+.payment-amount-label { display: none; }
+
+.payment-amount-label.is-shown { display: block; }
