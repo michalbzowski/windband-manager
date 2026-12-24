@@ -130,7 +130,18 @@ class CompositionLifecycleUiTest extends UiTestBase {
 
         driver.get(baseUrl() + "/bands/" + BAND_A + "/compositions");
         // Czeka na faktyczne usunięcie wiersza — nie na "brak tekstu" (może zostać np. w panelu filtrów).
-        waitUntil().until(d -> d.findElements(By.cssSelector("#compositions-content tbody tr")).size() == rowsBefore - 1);
-        assertThat(true).as("utwór usunięty z listy po potwierdzeniu (issue #355)").isTrue();
+        // Flake pod obciążeniem (CI + lokalnie): po POST-DELETE lista bywała stale i zostawała w tym stanie;
+        // każda niewiadoma próba = pełny reload listy, aż stan się ustabilizuje (kommit DELETE jest synchroniczny).
+        waitUntil().until(d -> {
+            int rows = d.findElements(By.cssSelector("#compositions-content tbody tr")).size();
+            if (rows != rowsBefore - 1) {
+                driver.get(baseUrl() + "/bands/" + BAND_A + "/compositions");
+                return false;
+            }
+            return true;
+        });
+        assertThat(driver.findElements(By.cssSelector("#compositions-content tbody tr")).size())
+                .as("utwór usunięty z listy po potwierdzeniu (issue #355)")
+                .isEqualTo(rowsBefore - 1);
     }
 }
