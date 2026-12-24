@@ -61,13 +61,13 @@ class DashboardHomeUiTest extends UiTestBase {
 
         // Fingerprint of the baseline's first rehearsal — proves the rendered row/bar is
         // re-seeded data.sql state, not incidental leftovers from a parallel test class.
-        String expectedDate = LocalDate.now().plusDays(1)
-                .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+        // Issue #360: dashboard uses the unified full-PL date (PlDateFormatter).
+        String expectedDate = pl.michalbzowski.windband.util.PlDateFormatter
+                .full(LocalDate.now().plusDays(1));
         String sectionText = driver.findElement(By.cssSelector("section.dashboard-upcoming")).getText();
         assertThat(sectionText)
-                .as("dashboard upcoming list must contain the baseline rehearsal on %s "
-                        + "(missing = reseed not applied or lost to the 5-item cap). "
-                        + "Rendered section: <" + sectionText + ">", expectedDate)
+                .as("dashboard upcoming list must contain the baseline rehearsal on %s"
+                        + " (missing = reseed not applied or lost to the 5-item cap)", expectedDate)
                 .contains(expectedDate);
         assertThat(sectionText)
                 .as("baseline rehearsal must show its 2/2 attendance on %s", expectedDate)

@@ -43,7 +43,7 @@
             <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1rem;">
                 <div>
                     <small style="color:var(--pico-muted-color);">Data urodzenia</small>
-                    <p style="margin:0;" th:text="${member.dateOfBirth} ? ${#temporals.format(member.dateOfBirth, 'dd-MM-yyyy')} : '-'">01-01-1990</p>
+                    <p style="margin:0;" th:text="${member.dateOfBirth} ? ${T(pl.michalbzowski.windband.util.PlDateFormatter).full(member.dateOfBirth)} : '-'">01-01-1990</p>
                 </div>
                 <div>
                     <small style="color:var(--pico-muted-color);">Wiek</small>
@@ -55,7 +55,7 @@
                 </div>
                 <div>
                     <small style="color:var(--pico-muted-color);">Data dołączenia</small>
-                    <p style="margin:0;" th:text="${member.joinedDate} ? ${#temporals.format(member.joinedDate, 'dd-MM-yyyy')} : '-'">01-01-2024</p>
+                    <p style="margin:0;" th:text="${member.joinedDate} ? ${T(pl.michalbzowski.windband.util.PlDateFormatter).full(member.joinedDate)} : '-'">01-01-2024</p>
                 </div>
                 <div>
                     <small style="color:var(--pico-muted-color);">E-mail</small>
@@ -81,7 +81,7 @@
                 </div>
                 <div th:if="${member.resignedDate}">
                     <small style="color:var(--pico-muted-color);">Data rezygnacji</small>
-                    <p style="margin:0;" th:text="${member.resignedDate} ? ${#temporals.format(member.resignedDate, 'dd-MM-yyyy')} : '-'">01-01-2025</p>
+                    <p style="margin:0;" th:text="${member.resignedDate} ? ${T(pl.michalbzowski.windband.util.PlDateFormatter).full(member.resignedDate)} : '-'">01-01-2025</p>
                 </div>
             </div>
         </article>
