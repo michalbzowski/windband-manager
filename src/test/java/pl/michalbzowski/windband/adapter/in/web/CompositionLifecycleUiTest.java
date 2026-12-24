@@ -118,6 +118,9 @@ class CompositionLifecycleUiTest extends UiTestBase {
         driver.get(baseUrl() + "/bands/" + BAND_A + "/compositions");
         waitUntil().until(d -> jsBool("return document.body.innerText.indexOf(arguments[0]) !== -1;", compositionTitle));
 
+        // Liczba wierszy przed usunięciem (deterministyczne warliko usunięcia).
+        int rowsBefore = driver.findElements(By.cssSelector("#compositions-content tbody tr")).size();
+
         // Potwierdzenie faktycznie usuwa — utwór znika z listy.
         driver.get(baseUrl() + "/bands/" + BAND_A + "/compositions/" + compositionId);
         waitUntil().until(ExpectedConditions.visibilityOfElementLocated(By.id("composition-detail")));
@@ -126,10 +129,8 @@ class CompositionLifecycleUiTest extends UiTestBase {
         driver.findElement(By.id("lifecycle-confirm-btn")).click();
 
         driver.get(baseUrl() + "/bands/" + BAND_A + "/compositions");
-        waitUntil().until(d -> {
-            String txt = String.valueOf(((JavascriptExecutor) d).executeScript("return document.body.innerText;"));
-            return !txt.contains(compositionTitle);
-        });
+        // Czeka na faktyczne usunięcie wiersza — nie na "brak tekstu" (może zostać np. w panelu filtrów).
+        waitUntil().until(d -> d.findElements(By.cssSelector("#compositions-content tbody tr")).size() == rowsBefore - 1);
         assertThat(true).as("utwór usunięty z listy po potwierdzeniu (issue #355)").isTrue();
     }
 }
