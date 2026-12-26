@@ -49,16 +49,8 @@
                           th:text="'tag: ' + ${row.teamTag} + ' (bez głosu w zespole)'"></span>
                     <span class="verify-tagmiss" th:if="${row.instrumentIdOrNull == null and (row.teamTag == null or row.teamTag == '')}"
                           th:text="'brak mapowania — wybierz instrument'">brak mapowania</span>
-                    <span th:if="${row.confidence > 0}" class="verify-conf"
-                          th:title="'Pewność modelu (stała dla trybu detekcji)'">AI ~<span th:text="${T(java.lang.Math).round(row.confidence * 100)}"></span>%</span>
                 </div>
 
-                <!-- Muzycy pokrywający tę rolę (resolver: instrument + mapa ról).
-                     Domyślnie jedna linia chipów; nadmiar chowa JS pod „…", klik rozwija/składa listę. -->
-                <ul th:if="${row.memberNames != null and !row.memberNames.isEmpty()}"
-                    class="verify-members" role="list" aria-label="Muzycy">
-                    <li th:each="m : ${row.memberNames}" class="member-chip" th:text="${m}"></li>
-                </ul>
 
                 <ul class="verify-issues" th:if="${row.issues != null && !row.issues.isEmpty()}">
                     <li th:each="issue : ${row.issues}"
@@ -142,7 +134,8 @@
 
 <style>
 /* ── Raport spójności AI (flaga M1) — jedna karta na raz, mobile-first ─────── */
-.verify-ai-page .container { max-width: 640px; }
+/* Treść na całą szerokość ekranu — bez zawężenia kolumny (widok raportu AI). */
+.verify-ai-page .container { max-width: none; }
 
 /* Menu (dashboard-header) jest zbędne na tym widoku — powrót zapewnia przycisk X. */
 .verify-ai-page .dashboard-header { display: none !important; }
@@ -163,34 +156,30 @@
 .verify-zoom[hidden] { display: none; }
 .verify-zoom img { max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); width: auto; height: auto;
                    object-fit: contain; border-radius: 6px; background: #fff; box-shadow: 0 12px 48px rgba(0,0,0,0.55); }
-#verify-queue img { cursor: zoom-in; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Długie trzymanie palca nie może wzywać natywnego menu (iOS callout / Android context menu),
+   które zasłania podgląd: miniaturka i warstwa pełnoekranowa mają wycięte selection/drag/callout. */
+#verify-queue img { cursor: zoom-in; -webkit-user-select: none; user-select: none;
+                    -webkit-touch-callout: none; -webkit-user-drag: none; }
+#verify-zoom img  { -webkit-user-select: none; user-select: none;
+                    -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: manipulation; }
 
 /* Kolejka kart: z zasady widoczna jest tylko karta aktywna (nawigacja + akcje żyją w jej stopce). */
-/* minmax(0,1fr): kolumna gridowa ma ograniczoną szerokość — inaczej min-content sztywnej linii
-   chipów (.verify-members) rozciąga kartę i całą stronę poza viewport (overflow zamiast złożenia). */
+/* minmax(0,1fr): kolumna gridowa ogranicza szerokość — treść nie wylewa poza viewport. */
 .verify-queue { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; counter-reset: verifyrow;
                 grid-template-columns: minmax(0, 1fr); }
-.verify-row { position: relative; min-width: 0; background: #fff; border: 1px solid var(--pico-border-color, #e2e6ec); border-left: 4px solid #d3d9e0; border-radius: 10px; padding: 0.8rem 0.9rem; display: none; }
+/* Karta bez ramki — treść na całą szerokość podłogi strony; status po kolorze tytułu głosu. */
+.verify-row { position: relative; min-width: 0; padding: 0.25rem 0.1rem; display: none; }
 .verify-row.is-active { display: block; }
-.row-error { border-left-color: #dc2626; }
-.row-warn  { border-left-color: #b45309; }
-.row-ok    { border-left-color: #059669; }
+.row-error .verify-role { color: #b91c1c; }
+.row-warn  .verify-role { color: #8a4a10; }
+.row-ok    .verify-role { color: #047857; }
 
 .verify-row-head { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
 .verify-role { margin: 0; font-size: 1.02rem; font-weight: 650; }
 .verify-range { background: rgba(1,170,255,0.12); color: #0369a1; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
-.verify-conf { color: var(--pico-muted-color, #667); font-size: 0.75rem; margin-left: auto; }
 .verify-instchip { background:#e7f6ef; color:#047857; border:1px solid #a9dfc9; padding:0.1rem 0.55rem; border-radius:999px; font-size:0.78rem; font-weight:600; }
 .verify-tagchip { background:#eef1f5; color:#33415c; border:1px solid #d3d9e0; padding:0.1rem 0.55rem; border-radius:999px; font-size:0.78rem; }
 .verify-tagmiss { background:#fdf0e2; color:#8a4a10; border:1px solid #f3d9b0; padding:0.1rem 0.55rem; border-radius:999px; font-size:0.78rem; }
-/* Muzycy w głosce: jedna linia chipów — nadmiar chowa JS pod „…" (klik na listę = rozwiń/składaj). */
-.verify-members { list-style: none; margin: 0.3rem 0 0; padding: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 0.25rem 0.4rem; overflow: hidden; }
-.member-chip { white-space: nowrap; background: #eef1f5; color: #33415c; border: 1px solid #d3d9e0; padding: 0.06rem 0.5rem; border-radius: 999px; font-size: 0.78rem; line-height: 1.6; }
-.member-chip.is-hidden { display: none; }
-.members-more { margin-left: auto; flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border-radius: 999px; background: #fff; color: #33415c; border: 1px solid #d3d9e0; font-size: 0.95rem; line-height: 1; cursor: pointer; }
-.members-more:hover { background: #f4f6f8; }
-.verify-members.is-expanded { flex-wrap: wrap; overflow: visible; }
-.verify-members.is-expanded .members-more { display: none; }
 
 .verify-issues { list-style: none; padding: 0.35rem 0 0; margin: 0.25rem 0 0; display: grid; gap: 0.25rem; }
 .verify-issue { font-size: 0.82rem; padding: 0.3rem 0.55rem; border-radius: 6px; }
@@ -223,11 +212,10 @@
 .verify-row.is-accepted .verify-accept-chip { display: inline-block; }
 
 /* Karta luki (brak oznaczonego głosu po skróceniu zakresu / na niepokrytych stronach). */
-.gap-card { border-left-color: #b45309; background: #fffdf9; }
 .gap-note { font-size: 0.82rem; color: #8a4a10; margin: 0.25rem 0 0; }
 
 /* „Nie używam”: karta luki świadomie odrzucona — przytłumiona, z przypinką, odwracalna. */
-.verify-row.gap-excluded { background: #f7f4ec; border-style: dashed; }
+.verify-row.gap-excluded { background: #f6f1e3; }
 .verify-row.gap-excluded .gap-note { color: #6b5d3f; }
 .verify-exclbadge { margin-left: auto; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.72rem; background: #efe9dc; color: #6b5d3f; white-space: nowrap; font-style: italic; }
 
@@ -241,7 +229,6 @@
 
 /* Wide: szersza kolumna, jedna karta nadal (czytelność dowodów). */
 @media (min-width: 960px) {
-    .verify-ai-page .container { max-width: 1080px; }
     .verify-page img { height: 210px; }
     .verify-actions-main { gap: 0.7rem; }
     .verify-nav .verify-nav-btn { flex: 0 1 auto; padding-inline: 0.85rem; }
@@ -328,12 +315,6 @@
             if (pos) { pos.textContent = 'Karta ' + (i + 1) + ' z ' + n; }
             if (k === i) { cards[k].setAttribute('aria-current', 'true'); } else { cards[k].removeAttribute('aria-current'); }
         }
-        /* Karta aktywna jest widoczna — mierzymy dopasowanie chipów muzyków (zbiegnie / „…"). */
-        var activeCardEl = cards[i];
-        if (activeCardEl) {
-            var membersUl = activeCardEl.querySelector('.verify-members');
-            if (membersUl) { measureMembersFit(membersUl); }
-        }
     }
 
     function firstPendingIdx(startIdx) {
@@ -344,7 +325,7 @@
         return -1;
     }
 
-    /* Delegacja kliknięć na kolejce: stopka każdej karty ma [data-verify-nav], lista muzyków — toggle „…";
+    /* Delegacja kliknięć na kolejce: stopka każdej karty ma [data-verify-nav];
        indeks karty liczymy żywo, bo karty luk dodają się i znikają podczas sesji. */
     if (queue) {
         queue.addEventListener('click', function (ev) {
@@ -372,9 +353,6 @@
             var bulkBtn = target.closest('[data-verify-bulk]');
             if (bulkBtn && queue.contains(bulkBtn)) { startBulkAccept(); return; }
 
-            /* Lista muzyków: klik gdziekolwiek w wierszu chipów przełącza rozwiń/składaj. */
-            var membersList = target.closest('.verify-members');
-            if (membersList && queue.contains(membersList)) { toggleMembers(membersList); }
         });
     }
 
@@ -730,85 +708,6 @@
         return footer;
     }
 
-    // ── Muzycy w głosce: domyślnie jedna linia chipów; nadmiar chowany pod „…", klik rozwija/składa. ──────
-    /* Szerokości chipów: ukryte (display:none) mają offsetWidth 0 — mierzymy je przełączając klasę
-       w tej samej klatce JS (brak renderu między operacjami, więc brak widocznego migawiczenia). */
-    function memberWidths(chips) {
-        return chips.map(function (c) {
-            if (!c.classList.contains('is-hidden')) { return c.offsetWidth + 7; }
-            c.classList.remove('is-hidden'); /* 7 = szacowany gap między chipami */
-            var ww = c.offsetWidth + 7;
-            c.classList.add('is-hidden');
-            return ww;
-        });
-    }
-    function measureMembersFit(ul) {
-        var chips = Array.prototype.slice.call(ul.querySelectorAll('.member-chip'));
-        if (!chips.length || ul.offsetParent === null) {
-            return; /* karta niewidoczna albo lista pusta — nie mierzymy */
-        }
-        var width = ul.clientWidth;
-        var widths = memberWidths(chips);
-        /* Czy w ogóle jest nadmiar: pomiar przy pełnej szerokości wiersza. */
-        var fitAll = 0, usedAll = 0;
-        for (var a = 0; a < chips.length; a++) {
-            if (fitAll > 0 && usedAll + widths[a] > width) { break; }
-            fitAll++;
-            usedAll += widths[a];
-        }
-        if (fitAll >= chips.length) {
-            for (var va = 0; va < chips.length; va++) { chips[va].classList.remove('is-hidden'); }
-            var moreA = ul.querySelector('.members-more');
-            if (moreA && moreA.parentNode) { moreA.parentNode.removeChild(moreA); }
-            return;
-        }
-        /* Nadmiar istnieje: przycisk „…” żyje w tym samym wierszu — rezerwujemy dla niego miejsce,
-           inaczej po rozwiń/składaj wpada o jeden chip za dużo i wiersz przelewa. */
-        var avail = Math.max(80, width - 40);
-        var fit = 0, used = 0;
-        var more = ul.querySelector('.members-more');
-        for (var i = 0; i < chips.length; i++) {
-            if (fit > 0 && used + widths[i] > avail) { break; }
-            fit++;
-            used += widths[i];
-        }
-        if (fit < 1) { fit = 1; } /* zawsze widać przynajmniej jednego muzyka */
-        if (!more) {
-            more = document.createElement('button');
-            more.type = 'button';
-            more.className = 'members-more';
-            more.textContent = '\u2026';
-            ul.appendChild(more);
-        }
-        more.setAttribute('aria-expanded', 'false');
-        more.setAttribute('aria-label', 'Rozwiń listę muzyków (ukryto ' + (chips.length - fit) + ')');
-        for (var j = fit; j < chips.length; j++) { chips[j].classList.add('is-hidden'); }
-        for (var h = 0; h < fit; h++) { chips[h].classList.remove('is-hidden'); }
-    }
-
-    function collapseMembers(ul) {
-        ul.classList.remove('is-expanded');
-        measureMembersFit(ul);
-        var m = ul.querySelector('.members-more');
-        if (m) { m.setAttribute('aria-expanded', 'false'); m.setAttribute('aria-label', 'Rozwiń listę muzyków'); }
-    }
-
-    function expandMembers(ul) {
-        var chips = Array.prototype.slice.call(ul.querySelectorAll('.member-chip'));
-        for (var i = 0; i < chips.length; i++) { chips[i].classList.remove('is-hidden'); }
-        ul.classList.add('is-expanded');
-        var m2 = ul.querySelector('.members-more');
-        if (m2) { m2.setAttribute('aria-expanded', 'true'); }
-    }
-
-    function toggleMembers(ul) {
-        if (ul.classList.contains('is-expanded')) { collapseMembers(ul); } else { expandMembers(ul); }
-    }
-
-    /* Haki testów UI: funkcje żyją wewnątrz eventu startowego, więc nie są globalne — wystawiam je jawnie. */
-    window.__verifyMembersToggle = toggleMembers;
-    window.__verifyMembersFit = measureMembersFit;
-
     function refreshGapsAndNav() {
         var before = cardList().length;
         clearGapCards();
@@ -1019,6 +918,14 @@
             window.addEventListener('pointerup', zoomHide, { once: true });
             window.addEventListener('pointercancel', zoomHide, { once: true });
         });
+
+        /* Długie trzymanie (mobile): domyka blokadę natywnych menu — contextmenu i dragstart
+           na każdej warstwie, pod którą palec może siedzeć (miniaturka i pełnoekran). */
+        function suppressNative(ev) { ev.preventDefault(); }
+        queue.addEventListener('contextmenu', suppressNative);
+        queue.addEventListener('dragstart', suppressNative);
+        zoomBox.addEventListener('contextmenu', suppressNative);
+        zoomBox.addEventListener('dragstart', suppressNative);
     }
 
     // ── start: najpierw karty niepokrytych stron (luki + ewentualne „nie używam”),
