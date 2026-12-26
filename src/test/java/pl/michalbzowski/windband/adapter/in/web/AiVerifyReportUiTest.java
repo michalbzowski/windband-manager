@@ -3,7 +3,6 @@ package pl.michalbzowski.windband.adapter.in.web;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -465,108 +464,15 @@ class AiVerifyReportUiTest extends UiTestBase {
             driver.manage().window().setSize(before);
         }
 
-        // (6) R4: muzycy w głosce — chipy, domyślnie jedna linia; rola „Trąbka” obejmuje 2 muzyków.
-        long trumpIdx = rowIndexByRole(js, "Trąbka");
-        assertThat(trumpIdx).as("wiersz głosu z muzykami występuje w kolejce").isGreaterThanOrEqualTo(0L);
-        int guard = 0;
-        while (!(("Karta " + (trumpIdx + 1) + " z " + total)).equals(js.executeScript(ACTIVE_POS_JS))) {
-            js.executeScript(CLICK_ACTIVE_NEXT_JS);
-            assertThat(++guard).as("docieram do karty „Trąbka”").isLessThanOrEqualTo(30);
-        }
-        Map<String, Object> chipState = castMap(js.executeScript("""
-                var ul = document.querySelector('#verify-queue .verify-row.is-active .verify-members');
-                if (!ul) { return null; }
-                var names = Array.from(ul.querySelectorAll('.member-chip')).map(function (c) { return c.textContent.trim(); });
-                return {
-                    total: names.length,
-                    names: names,
-                    hidden: ul.querySelectorAll('.member-chip.is-hidden').length,
-                    more: !!ul.querySelector('.members-more'),
-                    expanded: ul.classList.contains('is-expanded'),
-                    wrap: getComputedStyle(ul).flexWrap
-                };"""));
-        assertThat(chipState).as("karta „Trąbka” ma listę muzyków (ul.verify-members)").isNotNull();
-        assertThat((int) chipNum(chipState, "total")).as("rola obejmuje co najmniej 2 muzyków").isGreaterThanOrEqualTo(2);
-        assertThat(castList(chipState.get("names"))).contains("Jan Kowalski", "Anna Nowak");
-        assertThat(bool(chipState, "expanded")).as("stan domyślny = złożony").isEqualTo(false);
-        assertThat(String.valueOf(chipState.get("wrap"))).as("domyślnie jedna linia (nowrap)").isEqualTo("nowrap");
-        assertThat(bool(chipState, "more"))
-                .as("kropki „…” tylko gdy coś jest ukryte")
-                .isEqualTo((int) chipNum(chipState, "hidden") > 0);
+        // (6) Widok raportu jest smukly: bez listy muzykow i bez pewnosci modelu —
+        //     pozostaja tylko glos, strony i akcje (decyzja z przegladu UX).
+        Boolean slimOk = (Boolean) js.executeScript(
+                "var row = document.querySelector('#verify-queue .verify-row.is-active');"
+                        + "return !!row"
+                        + " && !row.querySelector('.verify-members')"
+                        + " && !row.querySelector('.verify-conf');");
+        assertThat(slimOk).as("karta raportu: bez czlonkow zespolu i bez procentu AI").isEqualTo(true);
 
-        // (7) R4: mechanizm nadmiaru na tej samej realnej liście — nadmiar pod „…”, klik rozwija, klik składa.
-        /* Progi relatywne (min. 5 i połowa listy ukryta): szerokość okna testowego bywa bardzo duża,
-           więc stała liczba chipów nie dałaby pewnego overflowu. */
-        js.executeScript("""
-                var ul = document.querySelector('#verify-queue .verify-row.is-active .verify-members');
-                window.__synn = window.__synn || 0;
-                function hiddenCount() { return ul.querySelectorAll('.member-chip.is-hidden').length; }
-                function totalChips() { return ul.querySelectorAll('.member-chip').length; }
-                var guard = 31; /* 31 partii x5 = 155 chipów — ponad wystarczająco na każdy sensowny viewport */
-                while (hiddenCount() < Math.max(5, Math.ceil(totalChips() * 0.5))
-                       && window.__synn <= 150 && guard-- > 0) {
-                    for (var i = 0; i < 5; i++) {
-                        var li = document.createElement('li');
-                        li.className = 'member-chip';
-                        li.textContent = 'Syntetyczny Muzyk ' + (++window.__synn);
-                        ul.appendChild(li);
-                    }
-                    window.__verifyMembersFit(ul);
-                }
-                if (hiddenCount() < 5) {
-                    throw new Error('overflow never achieved: total=' + totalChips()
-                        + ' ulW=' + ul.clientWidth + ' offsetParentNull=' + (ul.offsetParent === null));
-                }""");
-        Map<String, Object> overflow = castMap(js.executeScript("""
-                var ul = document.querySelector('#verify-queue .verify-row.is-active .verify-members');
-                var more = ul.querySelector('.members-more');
-                return {
-                    hidden: ul.querySelectorAll('.member-chip.is-hidden').length,
-                    more: !!more,
-                    aria: more ? more.getAttribute('aria-expanded') : null };"""));
-        assertThat(bool(overflow, "more")).as("nadmiar schowany za przyciskiem „…”").isEqualTo(true);
-        assertThat((int) chipNum(overflow, "hidden") > 0).as("domyślnie ukryty jest choć jeden muzyk").isTrue();
-        assertThat(String.valueOf(overflow.get("aria"))).as("„…” informuje o złożonym stanie").isEqualTo("false");
-
-        // Rozwinięcie i złożenie idą przez realny handler (klik na liście = delegacja na kolejce).
-        js.executeScript("document.querySelector('#verify-queue .verify-row.is-active .verify-members').click();");
-        Map<String, Object> expanded = castMap(js.executeScript("""
-                var ul = document.querySelector('#verify-queue .verify-row.is-active .verify-members');
-                return { expanded: ul.classList.contains('is-expanded'),
-                         hidden: ul.querySelectorAll('.member-chip.is-hidden').length };"""));
-        assertThat(bool(expanded, "expanded")).as("klik na liście rozwija resztę nazwisk").isEqualTo(true);
-        assertThat((int) chipNum(expanded, "hidden")).as("w stanie rozwiniętym wszyscy muzycy widoczni").isZero();
-
-        js.executeScript("document.querySelector('#verify-queue .verify-row.is-active .verify-members').click();");
-        Map<String, Object> collapsed = castMap(js.executeScript("""
-                var ul = document.querySelector('#verify-queue .verify-row.is-active .verify-members');
-                return { expanded: ul.classList.contains('is-expanded'),
-                         hidden: ul.querySelectorAll('.member-chip.is-hidden').length,
-                         more: !!ul.querySelector('.members-more') };"""));
-        assertThat(bool(collapsed, "expanded")).as("ponowny klik na listę składa z powrotem").isEqualTo(false);
-        assertThat((int) chipNum(collapsed, "hidden") > 0).as("w stanie złożonym nadmiar wraca pod „…”").isTrue();
-        assertThat(bool(collapsed, "more")).isEqualTo(true);
-    }
-
-    private static Map<String, Object> castMap(Object state) {
-        if (!(state instanceof Map<?, ?> raw)) { return null; }
-        Map<String, Object> out = new java.util.LinkedHashMap<>();
-        raw.forEach((k, v) -> out.put(String.valueOf(k), v));
-        return out;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> castList(Object value) {
-        return (List<String>) value;
-    }
-
-    private static boolean bool(Map<String, Object> state, String key) {
-        return Boolean.TRUE.equals(state.get(key));
-    }
-
-    private static long chipNum(Map<String, Object> state, String key) {
-        Number n = (Number) state.get(key);
-        return n == null ? -1 : n.longValue();
     }
 
     @Test
@@ -702,6 +608,44 @@ class AiVerifyReportUiTest extends UiTestBase {
         driver.get(baseUrl() + "/bands/1/compositions/" + compositionId + "/verify-ai");
         WebElement empty = wait.until(ExpectedConditions.presenceOfElementLocated(org.openqa.selenium.By.cssSelector(".verify-empty")));
         assertThat(empty.getText()).contains("Brak gotowej propozycji AI");
+    }
+
+    @Test
+    @DisplayName("raport spójności: długie trzymanie miniatury nie wzywa menu kontekstowego (mobile)")
+    void thumbLongPress_doesNotInvokeNativeContextMenu() throws Exception {
+        seedSucceededAnalysis();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+
+        WebElement entry = wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("ai-verify-entry")));
+        entry.click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        // Warstwa miniaturki: contextmenu musłoby być zablokowane, inaczej na mobile dłuęsze trzymanie
+        // otwiera natywne menu i zasłania podgląd.
+        Boolean queueSuppressed = (Boolean) js.executeScript(
+                "var el = document.querySelector('#verify-queue img');"
+                        + "if (!el) { return null; }"
+                        + "var ev = new MouseEvent('contextmenu', {bubbles: true, cancelable: true});"
+                        + "el.dispatchEvent(ev); return ev.defaultPrevented;");
+        assertThat(queueSuppressed).as("menu kontekstowe na miniaturce nut musi być zablokowane").isEqualTo(true);
+
+        // Warstwa pełnoekranowa (aktywna w ciągu trzymania) — ten sam obowiązek blokady.
+        Boolean zoomSuppressed = (Boolean) js.executeScript(
+                "var el = document.getElementById('verify-zoom');"
+                        + "if (!el) { return null; }"
+                        + "var ev = new MouseEvent('contextmenu', {bubbles: true, cancelable: true});"
+                        + "el.dispatchEvent(ev); return ev.defaultPrevented;");
+        assertThat(zoomSuppressed).as("menu kontekstowe na powiększonym podglądzie musi być zablokowane").isEqualTo(true);
+
+        // CSS: touch-callout/selection w ciągu tego samego bloku — regresja stylu teŤ podlega kontroli.
+        Boolean stylesOff = (Boolean) js.executeScript(
+                "var el = document.querySelector('#verify-queue img');"
+                        + "if (!el) { return null; }"
+                        + "var cs = window.getComputedStyle(el);"
+                        + "return (cs.webkitTouchCallout || 'none') === 'none' && cs.userSelect === 'none';");
+        assertThat(stylesOff).as("miniaturka musi mieć wycięty touch-callout i selection").isEqualTo(true);
     }
 
     private void awaitPageSettled() {
