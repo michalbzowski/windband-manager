@@ -128,6 +128,21 @@ class AiVerifyReportUiTest extends UiTestBase {
                 "SELECT id FROM compositions WHERE band_id = 1 AND title = ?", Long.class, title);
     }
 
+    @Test
+    @DisplayName("dialog analizy: link do raportu spójności widoczny przy flamie ON i prowadzi do /verify-ai")
+    void analyzeDialogLinksToVerifyAi() throws Exception {
+        seedSucceededAnalysis();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        // Link istnieje statycznie w szablonie detail (th:if="${aiVerifyReportEnabled}"), choć
+        // panel akceptacji jest ukryty do JS — presenceOfElementLocated sprawdza DOM, nie widoczność.
+        WebElement link = wait.until(ExpectedConditions.presenceOfElementLocated(
+                org.openqa.selenium.By.cssSelector("#analyze-accept-panel a[href*='/verify-ai']")));
+        assertThat(link.getAttribute("href"))
+                .as("link z dialogu analizy prowadzi do raportu spójności tego utworu")
+                .contains("/bands/1/compositions/" + compositionId + "/verify-ai");
+    }
+
     private long partCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM composition_instruments WHERE composition_id = ?",
