@@ -89,6 +89,8 @@
 
                 <p id="nfp-review-error" class="danger hidden mt-2" role="alert"></p>
                 <div class="modal-actions">
+                    <a id="nfp-verify-link" th:if="${aiVerifyReportEnabled}" class="secondary small"
+                       target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔍 Sprawdź głosy na stronach nut (podgląd stron PDF)</a>
                     <button type="button" class="primary" id="nfp-confirm-btn" disabled>✔ Poświadc i utwórz</button>
                 </div>
             </section>
@@ -246,7 +248,13 @@
         fetch('/bands/' + bandId + '/compositions/' + compositionId +
               '/analysis/' + analysisId + '/proposals?_=' + new Date().getTime(), { cache: 'no-store' })
             .then(function (resp) { return resp.json(); })
-            .then(function (dto) { renderReview(dto); show('nfp-review-panel'); })
+            .then(function (dto) {
+                var verifyLink = document.getElementById('nfp-verify-link');
+                if (verifyLink) {
+                    verifyLink.setAttribute('href', '/bands/' + bandId + '/compositions/' + compositionId + '/verify-ai');
+                }
+                renderReview(dto); show('nfp-review-panel');
+            })
             .catch(function (err) {
                 var el = document.getElementById('nfp-error-text');
                 if (el) { el.textContent = 'Nie udało się wczytać propozycji: ' + err.message; }
