@@ -10,3 +10,6 @@ CVE-2026-47884
 
 # spring-security-web 6.3.4: fix wyłącznie w 6.5.9/7.0.4 (nieosiągalny bez Boot 3.4+/3.5)
 CVE-2026-22732
+
+# spring-webmvc 6.1.19 (Boot 3.3.x): fix wyłącznie w 7.0.9 (nieosiągalny bez Boot 3.4+) — advisory 2026-12-26
+CVE-2026-59313
