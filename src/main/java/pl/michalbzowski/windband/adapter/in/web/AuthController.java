@@ -170,12 +170,14 @@ public class AuthController {
             return ResponseEntity.ok(map);
         }
         if (oidcUser != null) {
-            return ResponseEntity.ok(Map.of(
-                    "username", oidcUser.getPreferredUsername(),
-                    "email", oidcUser.getEmail(),
-                    "hasTeam", false,
-                    "teams", java.util.List.of()
-            ));
+            // Null-safe (awaryjna gałąź): OidcUser bez zespołu może mieć null w
+            // może mieć null; Map.of(...) rzuciłby NPE (#389).
+            Map<String, Object> map = new java.util.LinkedHashMap<>();
+            map.put("username", oidcUser.getPreferredUsername());
+            map.put("email", oidcUser.getEmail());
+            map.put("hasTeam", false);
+            map.put("teams", java.util.List.of());
+            return ResponseEntity.ok(map);
         }
         return ResponseEntity.status(401).body(Map.of("error", "Not authenticated"));
     }
