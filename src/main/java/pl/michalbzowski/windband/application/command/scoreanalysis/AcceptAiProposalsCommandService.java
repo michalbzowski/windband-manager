@@ -39,6 +39,11 @@ import pl.michalbzowski.windband.domain.member.InstrumentRepository;
  * human mapping) and reported. A repeated role with a DIFFERENT page range is a distinct voice
  * block (e.g. „Puzon I B♭" on pages 45 and 48 of Amerland) — both blocks are accepted verbatim.
  *
+ * <p>Since 2026-12 the acceptance stage also serves the TAG rule: two DIFFERENT roles that map to the
+ * SAME band instrument (e.g. „Flet I" and „Flet II") are one voice of one player — accepting the
+ * second with an overlapping or adjacent range EXTENDS the first's part instead of creating a second
+ * part on the same tag (see {@link #mergedIntoSameInstrumentSibling}).
+ *
  * <p>{@code PartSource}: the chosen instrument equals the resolver's candidate for the role →
  * {@link PartSource#AI} (accepted verbatim); any other choice → {@link PartSource#HYBRID}.
  */
@@ -95,7 +100,7 @@ public class AcceptAiProposalsCommandService {
      * parts already saved in the composition carry a database id; blocks created or corrected
      * WITHIN one acceptance batch carry {@code id = null}. The guards treat both uniformly.
      */
-    public record StoredPart(Long id, int pageFrom, int pageTo, String role) {}
+    public record StoredPart(Long id, int pageFrom, int pageTo, String role, Long instrumentId) {}
 
     /** Shared immutable state of one acceptance run (guards + artefacts), reused by both endpoints. */
     private record AcceptContext(
@@ -137,6 +142,7 @@ public class AcceptAiProposalsCommandService {
         List<SkippedRow> skipped = new ArrayList<>();
         int created = 0;
         List<StoredPart> createdNow = new ArrayList<>();
+        List<CompositionInstrument> createdParts = new ArrayList<>();
         Set<Long> updatedIds = new java.util.HashSet<>();
         List<ExcludedScope> clearedMarks = new ArrayList<>();
         for (AcceptedRow row : rows) {
@@ -176,6 +182,21 @@ public class AcceptAiProposalsCommandService {
                 continue;
             }
 
+            SiblingMerge merged = mergedIntoSameInstrumentSibling(ctx, updatedIds, createdNow,
+                    createdParts, normRole, row.role(), row.pageFrom(), row.pageTo(), instrument, verifier);
+            if (merged != null) {
+                existingParts.add(partKey(normalize(merged.part().getInstrumentRole()),
+                        merged.pageFrom(), merged.pageTo()));
+                createdNow.add(new StoredPart(null, merged.pageFrom(), merged.pageTo(),
+                        merged.part().getInstrumentRole(), instrument.getId()));
+                if (merged.part().getId() != null) {
+                    updatedIds.add(merged.part().getId());
+                }
+                created++;
+                clearExclusionsInto(ctx, clearedMarks, merged.pageFrom(), merged.pageTo());
+                continue;
+            }
+
             // AI-proposal = wybór równy mapowaniu Score Analyzera: najpierw tag zespołu
             // (głos szczegółowy → tag ogólny), w razie braku/utraty tagu — nazwa głosu.
             Optional<Instrument> byRole = resolver.resolveInstrument(bandId, row.role());
@@ -202,7 +223,8 @@ public class AcceptAiProposalsCommandService {
             part.verify(verifier, Instant.now());
             partRepository.save(part);
             existingParts.add(partKey(normRole, row.pageFrom(), row.pageTo()));
-            createdNow.add(new StoredPart(null, row.pageFrom(), row.pageTo(), row.role()));
+            createdNow.add(new StoredPart(null, row.pageFrom(), row.pageTo(), row.role(), instrument.getId()));
+            createdParts.add(part);
             created++;
             clearExclusionsInto(ctx, clearedMarks, row.pageFrom(), row.pageTo());
         }
@@ -243,6 +265,7 @@ public class AcceptAiProposalsCommandService {
         int verbatimRows = 0;
         int correctedRows = 0;
         List<StoredPart> createdNow = new ArrayList<>();
+        List<CompositionInstrument> createdParts = new ArrayList<>();
         Set<Long> updatedIds = new java.util.HashSet<>();
         for (AcceptedRowCorrected row : rows) {
             String normRole = normalize(row.role());
@@ -309,6 +332,22 @@ public class AcceptAiProposalsCommandService {
                 continue;
             }
 
+            SiblingMerge merged = mergedIntoSameInstrumentSibling(ctx, updatedIds, createdNow,
+                    createdParts, normRole, row.role(), pageFrom, pageTo, instrument, verifier);
+            if (merged != null) {
+                ctx.existingParts().add(partKey(normalize(merged.part().getInstrumentRole()),
+                        merged.pageFrom(), merged.pageTo()));
+                createdNow.add(new StoredPart(null, merged.pageFrom(), merged.pageTo(),
+                        merged.part().getInstrumentRole(), instrument.getId()));
+                if (merged.part().getId() != null) {
+                    updatedIds.add(merged.part().getId());
+                }
+                created++;
+                correctedRows++; // rozszerzenie istniejącej partii = przyjęcie „z modyfikacją”
+                clearExclusionsInto(ctx, excludedCleared, merged.pageFrom(), merged.pageTo());
+                continue;
+            }
+
             boolean rangeChanged = pageFrom != row.aiPageFrom() || pageTo != row.aiPageTo();
             boolean instrumentUnchanged = candidate.isPresent()
                     && candidate.get().getId().equals(instrument.getId());
@@ -323,7 +362,8 @@ public class AcceptAiProposalsCommandService {
             part.verify(verifier, Instant.now());
             partRepository.save(part);
             ctx.existingParts().add(partKey(normRole, pageFrom, pageTo));
-            createdNow.add(new StoredPart(null, pageFrom, pageTo, row.role()));
+            createdNow.add(new StoredPart(null, pageFrom, pageTo, row.role(), instrument.getId()));
+            createdParts.add(part);
             created++;
             clearExclusionsInto(ctx, excludedCleared, pageFrom, pageTo);
             if (sourceValue == PartSource.AI) {
@@ -351,6 +391,125 @@ public class AcceptAiProposalsCommandService {
                                 + " — strona może należeć do jednego głosu.");
             }
         }
+    }
+
+    /** Wynik meritowania głosu w istniejącą partię tego samego instrumentu (zakres = unia). */
+    private record SiblingMerge(CompositionInstrument part, int pageFrom, int pageTo) {}
+
+    /**
+     * TAG = JEDEN GŁOS (wpływ 2026-12-27, „Flet I" s. 8 + „Flet II" s. 9): dwa głosy o RÓŻNYCH rolach
+     * mapowane na ten sam instrument (ten sam gracz) tworzą JEDNĄ partię, a nie dwie partie z tym
+     * samym tagiem. Przyjęcie drugiego głosu o zakresie nachodzącym lub SĄSIEDNIM z partią już
+     * istniejącą (w bazie lub przyjętym wcześniej w tej samej kolejce) ROZSZERZA ją do unii zakresów
+     * ({@code updateMapping} + świeży {@code verify} US-4.5). Zakresy odległe zachowują dotychczasowe
+     * zachowanie (osobne partie) — merge nie może „zagarnąć" stron między nimi. Korekta WŁASNEJ partii
+     * ({@link #updateOwnPartIfUnambiguous}) ma starszeństwo: tu ruszamy tylko RÓŻNE role tego samego
+     * instrumentu.
+     *
+     * @return wynik meritowania albo {@code null}, gdy nie ma kandydata do rozszerzenia
+     */
+    private SiblingMerge mergedIntoSameInstrumentSibling(
+            AcceptContext ctx, Set<Long> updatedIds, List<StoredPart> createdNow,
+            List<CompositionInstrument> createdParts, String normRole, String displayRole,
+            int pageFrom, int pageTo, Instrument instrument, String verifier) {
+        CompositionInstrument target = null;
+        int candidateFrom = pageFrom;
+        int candidateTo = pageTo;
+        for (CompositionInstrument cp : createdParts) {
+            if (normalize(cp.getInstrumentRole()).equals(normRole)) {
+                continue; // ta sama rola — jej korekta to osobny tor wyżej
+            }
+            Instrument ci = cp.getInstrument();
+            if (ci == null || !instrument.getId().equals(ci.getId())) {
+                continue;
+            }
+            if (!overlapsOrAdjacent(cp.getPageFrom(), cp.getPageTo(), pageFrom, pageTo)) {
+                continue;
+            }
+            if (target != null) {
+                throw new IllegalArgumentException(
+                        "Głos \"" + displayRole + "\" trafia na instrument, który ma już w tej "
+                                + "kolejce więcej niż jedną partię sąsiadującą z zakresiem "
+                                + pageFrom + "–" + pageTo
+                                + " — nie da się rozstrzygnąć, którą chcesz rozszerzyć.");
+            }
+            target = cp;
+            candidateFrom = cp.getPageFrom();
+            candidateTo = cp.getPageTo();
+        }
+        if (target == null) {
+            for (StoredPart sp : ctx.storedParts()) {
+                if (sp.id() == null || updatedIds.contains(sp.id())) {
+                    continue;
+                }
+                if (normalize(sp.role()).equals(normRole)) {
+                    continue;
+                }
+                if (!java.util.Objects.equals(instrument.getId(), sp.instrumentId())) {
+                    continue;
+                }
+                if (!overlapsOrAdjacent(sp.pageFrom(), sp.pageTo(), pageFrom, pageTo)) {
+                    continue;
+                }
+                if (target != null) {
+                    throw new IllegalArgumentException(
+                            "Głos \"" + displayRole + "\" trafia na instrument, który ma już w tym "
+                                    + "pliku więcej niż jedną partię sąsiadującą z zakresem "
+                                    + pageFrom + "–" + pageTo
+                                    + " — nie da się rozstrzygnąć, którą chcesz rozszerzyć.");
+                }
+                target = partRepository.findById(sp.id())
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Partia o id " + sp.id() + " zniknęła podczas akceptacji."));
+                candidateFrom = sp.pageFrom();
+                candidateTo = sp.pageTo();
+            }
+        }
+        if (target == null) {
+            return null; // brak kandydata — normalny tor tworzenia partii
+        }
+
+        int unionFrom = Math.min(candidateFrom, pageFrom);
+        int unionTo = Math.max(candidateTo, pageTo);
+        // Unia nie może nachodzić na partię INNEGO instrumentu (reguła „strona → jeden głos").
+        for (StoredPart sp : ctx.storedParts()) {
+            if (sp.id() == null || updatedIds.contains(sp.id())) {
+                continue;
+            }
+            if (target.getId() != null && target.getId().equals(sp.id())) {
+                continue;
+            }
+            if (normalize(sp.role()).equals(normRole)) {
+                continue;
+            }
+            if (java.util.Objects.equals(instrument.getId(), sp.instrumentId())) {
+                continue; // własny instrument — rozszerzanie go jest właśnie celem
+            }
+            ensureNoPageOverlap(List.of(sp), unionFrom, unionTo);
+        }
+        for (CompositionInstrument cp : createdParts) {
+            if (cp == target || normalize(cp.getInstrumentRole()).equals(normRole)) {
+                continue;
+            }
+            Instrument ci = cp.getInstrument();
+            if (ci != null && instrument.getId().equals(ci.getId())) {
+                continue;
+            }
+            ensureNoPageOverlap(List.of(
+                    new StoredPart(null, cp.getPageFrom(), cp.getPageTo(),
+                            cp.getInstrumentRole(),
+                            ci == null ? null : ci.getId())), unionFrom, unionTo);
+        }
+
+        target.updateMapping(instrument, target.getInstrumentRole(), unionFrom, unionTo, ctx.scoreFile());
+        target.verify(verifier, Instant.now());
+        partRepository.save(target);
+        return new SiblingMerge(target, unionFrom, unionTo);
+    }
+
+    /** Nachodzenie SĄSIEDZTWA włącznie: unia dwóch zakresów nie zamyka stron należących do innych głosów. */
+    private static boolean overlapsOrAdjacent(int fromA, int toA, int fromB, int toB) {
+        return Math.max(fromA, fromB) <= Math.min(toA, toB) + 1;
     }
 
     /**
@@ -393,7 +552,7 @@ public class AcceptAiProposalsCommandService {
         target.verify(verifier, Instant.now());
         partRepository.save(target);
         updatedIds.add(own.get(0).id());
-        createdNow.add(new StoredPart(null, pageFrom, pageTo, displayRole));
+        createdNow.add(new StoredPart(null, pageFrom, pageTo, displayRole, instrument.getId()));
         if (superseded != null) {
             // Stary zakres tej samej partii nie pokrywa już stron — klient odsłania je jako lukę.
             superseded.add(new SupersededPart(own.get(0).pageFrom(), own.get(0).pageTo()));
@@ -552,7 +711,8 @@ public class AcceptAiProposalsCommandService {
                 continue;
             }
             existingParts.add(partKey(normalize(part.getInstrumentRole()), from, to));
-            storedParts.add(new StoredPart(part.getId(), from, to, part.getInstrumentRole()));
+            storedParts.add(new StoredPart(part.getId(), from, to, part.getInstrumentRole(),
+                    part.getInstrument() == null ? null : part.getInstrument().getId()));
         }
         return new AcceptContext(composition, known, knownRoles, existingParts, scoreFile, storedParts);
     }
