@@ -124,6 +124,8 @@ class AiVerifyReportQueryServiceTest {
     void reportCarriesPerRowVerdictsAndPageFacts() {
         AiVerifyReportDto dto = service.report(COMPOSITION_ID, BAND_ID, ANALYSIS_ID);
 
+        assertThat(dto.acceptedCount()).as("brak partii tego samego głosu → żaden wiersz nie jest przyjęty").isZero();
+        assertThat(dto.rows().get(0).acceptedPart()).isNull();
         assertThat(dto.rowCount()).isEqualTo(3);
         assertThat(dto.errorRows()).isEqualTo(3);
         assertThat(dto.warningRows()).isZero();
@@ -261,5 +263,94 @@ class AiVerifyReportQueryServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.reportForLatestSucceeded(COMPOSITION_ID, null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private CompositionInstrument acceptedPart(String role, int from, int to, boolean boundToFile,
+                                               Long instrumentId, String instrumentName) {
+        CompositionInstrument part = mock(CompositionInstrument.class);
+        when(part.getInstrumentRole()).thenReturn(role);
+        when(part.getPageFrom()).thenReturn(from);
+        when(part.getPageTo()).thenReturn(to);
+        if (boundToFile) {
+            ScoreFile bound = mock(ScoreFile.class);
+            when(bound.getId()).thenReturn(FILE_ID);
+            when(part.getScoreFile()).thenReturn(bound);
+        } else {
+            when(part.getScoreFile()).thenReturn(null);
+        }
+        Instrument inst = mock(Instrument.class);
+        when(inst.getId()).thenReturn(instrumentId);
+        when(inst.getName()).thenReturn(instrumentName);
+        when(part.getInstrument()).thenReturn(inst);
+        return part;
+    }
+
+    @Test
+    @DisplayName("Ponowne otwarcie sesji: głos przyjęty dosłownie (dokładny zakres) — licznik i dane partii w wierszu")
+    void reopenedSessionMarksVerbatimAcceptedVoice() {
+        // Wiersz AI „Tuba” 10–40; przyjęta partia tej samej roli dokładnie 10–40, powiązana z plikiem.
+        // Mockito: mocks budowane przed when() — zagnieżdżony stub w thenReturn jest kruchy.
+        CompositionInstrument tubaPart = acceptedPart("Tuba", 10, 40, true, 33L, "Tuba");
+        when(partRepository.findAllByComposition(composition)).thenReturn(List.of(tubaPart));
+
+        AiVerifyReportDto dto = service.report(COMPOSITION_ID, BAND_ID, ANALYSIS_ID);
+
+        assertThat(dto.acceptedCount()).isEqualTo(1);
+        AiVerifyReportDto.AiVerifyRow tuba = dto.rows().stream()
+                .filter(r -> "Tuba".equals(r.role())).findFirst().orElseThrow();
+        assertThat(tuba.accepted()).isTrue();
+        assertThat(tuba.acceptedPart().from()).isEqualTo(10);
+        assertThat(tuba.acceptedPart().to()).isEqualTo(40);
+        assertThat(tuba.acceptedPart().instrumentId()).isEqualTo(33L);
+        assertThat(tuba.acceptedPart().instrumentName()).isEqualTo("Tuba");
+        // Etykietka na karcie (chip): przyjęte bez korekty — zakres + instrument z partii.
+        assertThat(tuba.acceptedLabel())
+                .contains("Przyjęte").contains("s. 10–40").contains("„Tuba”");
+        // Pozostałe głosy tej samej partii nie istnieją → nieprzyjęte.
+        assertNotAccepted(dto, "Trąbka II");
+        assertNotAccepted(dto, "Puzon");
+    }
+
+    @Test
+    @DisplayName("Ponowne otwarcie sesji: korekta AI (jedyna nachodząca partia tej roli) — wczytany ostateczny zakres")
+    void reopenedSessionMarksCorrectedAcceptedVoice() {
+        // AI wskazała „Puzon” 3–5; przyjęta partia ma zakres skorygowany 3–4 (unijna korekta).
+        CompositionInstrument puzonPart = acceptedPart("Puzon", 3, 4, true, 44L, "Puzon");
+        when(partRepository.findAllByComposition(composition)).thenReturn(List.of(puzonPart));
+
+        AiVerifyReportDto dto = service.report(COMPOSITION_ID, BAND_ID, ANALYSIS_ID);
+
+        assertThat(dto.acceptedCount()).isEqualTo(1);
+        AiVerifyReportDto.AiVerifyRow puzon = dto.rows().stream()
+                .filter(r -> "Puzon".equals(r.role())).findFirst().orElseThrow();
+        assertThat(puzon.accepted()).isTrue();
+        assertThat(puzon.acceptedPart().from()).isEqualTo(3);   // finalny from (nie sugestia AI)
+        assertThat(puzon.acceptedPart().to()).isEqualTo(4);     // skorygowany to; AI proponowała 5
+        assertThat(puzon.acceptedPart().instrumentName()).isEqualTo("Puzon");
+        assertThat(puzon.acceptedLabel())
+                .as("korekta AI widoczna w etykietce (zakres ostateczny)")
+                .contains("korygowano zakres").contains("s. 3–4");
+    }
+
+    @Test
+    @DisplayName("Dwie partie tej samej roli nachodzące na zakres AI bez dokładnie dopasowanej → nieprzyjęty")
+    void ambiguousOverlapLeavesVoiceUnmarked() {
+        // „Tuba” (10–40): partie 10–20 i 25–40 nachodzą, żadna nie ma 10–40 → znak „przyjęte” wstrzymany.
+        CompositionInstrument early = acceptedPart("Tuba", 10, 20, true, 33L, "Tuba");
+        CompositionInstrument late = acceptedPart("Tuba", 25, 40, true, 34L, "Tuba 2");
+        when(partRepository.findAllByComposition(composition)).thenReturn(List.of(early, late));
+
+        AiVerifyReportDto dto = service.report(COMPOSITION_ID, BAND_ID, ANALYSIS_ID);
+
+        assertThat(dto.acceptedCount()).isZero();
+        AiVerifyReportDto.AiVerifyRow tuba = dto.rows().stream()
+                .filter(r -> "Tuba".equals(r.role())).findFirst().orElseThrow();
+        assertThat(tuba.accepted()).isFalse();
+    }
+
+    private static void assertNotAccepted(AiVerifyReportDto dto, String role) {
+        AiVerifyReportDto.AiVerifyRow row = dto.rows().stream()
+                .filter(r -> role.equals(r.role())).findFirst().orElseThrow();
+        assertThat(row.acceptedPart()).as(role + " — partia o tej roli nie istnieje").isNull();
     }
 }

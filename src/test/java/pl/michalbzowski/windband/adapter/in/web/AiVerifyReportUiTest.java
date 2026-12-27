@@ -350,7 +350,10 @@ class AiVerifyReportUiTest extends UiTestBase {
                 .isEqualTo(beforeBulk);
 
         // (4) Głosy poprawne przyjęte po kolei z jawnym instrumentem — licznik rośnie dokładnie o dwa.
-        acceptRowByRoleOrSkip(js, "Tuba E", instrumentId);
+        // Tuba E celowo trafia na WŁASNY instrument (nie na saksofon): Part C (tag = jeden głos)
+        // scaliłaby sąsiedni zakres na tym samym instrumencie w jedną partię — to inny scenariusz,
+        // zakryty testem unitowym secondRoleOfSameInstrumentMergesIntoExistingAdjacentPart.
+        acceptRowByRoleOrSkip(js, "Tuba E", raportClarinetId);
         long tubaIdx = rowIndexByRole(js, "Tuba E");
         wait.until(d -> (Boolean) js.executeScript("""
                 var li = Array.from(document.querySelectorAll('#verify-queue .verify-row'));
@@ -646,6 +649,172 @@ class AiVerifyReportUiTest extends UiTestBase {
                         + "var cs = window.getComputedStyle(el);"
                         + "return (cs.webkitTouchCallout || 'none') === 'none' && cs.userSelect === 'none';");
         assertThat(stylesOff).as("miniaturka musi mieć wycięty touch-callout i selection").isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("ponowne otwarcie raportu: przyjęte głosy od razu oznaczone (zaznaczenie, zakres i wybór instrumentu z partii); licznik startuje od przyjętych, nie od zera")
+    void reopenedReportReflectsAcceptedVoices() throws Exception {
+        seedSucceededAnalysis();
+        // Dwa głosy zaakceptowane z raportu w POPRZEDNIEJ sesji (regresja zgłoszenia użytkownika:
+        // po powrocie widok pokazywał „Przyjęte: 0 z N” mimo przyjętych partii). Jeden dosłownie
+        // („Saksofon altowy” — AI 9–10 = przyjęte 9–10), drugi z korektą („Trąbka I” — AI 2–4 → przyjęte 3–4).
+        jdbcTemplate.update(
+                "INSERT INTO composition_instruments (composition_id, instrument_id, instrument_role,"
+                        + " page_from, page_to, score_file_id, source, confidence_score, verified_by,"
+                        + " verified_at, created_at, updated_at)"
+                        + " VALUES (?, ?, 'Saksofon altowy', 9, 10, ?, 'HYBRID', 0.8, 'seed',"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                compositionId, resolvedSaxInstrumentId, scoreFileId);
+        jdbcTemplate.update(
+                "INSERT INTO composition_instruments (composition_id, instrument_id, instrument_role,"
+                        + " page_from, page_to, score_file_id, source, confidence_score, verified_by,"
+                        + " verified_at, created_at, updated_at)"
+                        + " VALUES (?, ?, 'Trąbka I', 3, 4, ?, 'HYBRID', 0.9, 'seed',"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                compositionId, raportClarinetId, scoreFileId);
+
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        driver.get(baseUrl() + "/bands/1/compositions/" + compositionId + "/verify-ai");
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        // (1) Oba przyjęte głosy renderowane jako „przyjęte” od razu po rysunku — bez ponownego klikania.
+        long saxIdx = rowIndexByRole(js, "Saksofon altowy");
+        long trumpetIdx = rowIndexByRole(js, "Trąbka I");
+        assertThat(saxIdx).isGreaterThanOrEqualTo(0L);
+        assertThat(trumpetIdx).isGreaterThanOrEqualTo(0L);
+
+        Boolean saxChipPresent = (Boolean) js.executeScript(
+                "var li = document.querySelectorAll('#verify-queue .verify-row')[arguments[0]];"
+                        + "return !!li && !!li.querySelector('.verify-accept-chip');", Long.valueOf(saxIdx));
+        assertThat(saxChipPresent).as("głos przyjęty dosłownie: chip stanów w nagłówku (bez ponownego klikania)").isEqualTo(true);
+
+        String saxPrefill = (String) js.executeScript(
+                "var li = document.querySelectorAll('#verify-queue .verify-row')[arguments[0]];"
+                        + "var ins = Array.prototype.slice.call(li.querySelectorAll('input[type=number]'));"
+                        + "return ins.map(function (e) { return e.value; }).join(',')"
+                        + " + '|' + li.querySelector('select').value;", Long.valueOf(saxIdx));
+        assertThat(saxPrefill).as("pole korekty pre-wczytane z ostatecznych wartości przyjętych partii")
+                .contains("9,10").contains(String.valueOf(resolvedSaxInstrumentId));
+
+        String saxChip = (String) js.executeScript(
+                "return document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".querySelector('.verify-accept-chip').textContent;", Long.valueOf(saxIdx));
+        assertThat(saxChip).as("chip niesie ostateczny zakres i instrument z partii")
+                .contains("Przyjęte").contains("s. 9\u201310").contains("\u201e" + resolvedSaxTag + "\u201d");
+
+        String trumpetChip = (String) js.executeScript(
+                "return document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".querySelector('.verify-accept-chip').textContent;", Long.valueOf(trumpetIdx));
+        assertThat(trumpetChip).as("korekta AI widoczna: zakres ostateczny (3\u20134), nie sugestia (2\u20134)")
+                .contains("Przyjęte").contains("korygowano zakres").contains("s. 3\u20134");
+
+        // (2) Korekta przyjętego głosu pozostaje możliwa („Amerland”): akcja włączona;
+        // instrument już przyjęty — pre-wczytany także jako dane wyjściowe akcji.
+        Boolean trumpetPrefillOk = (Boolean) js.executeScript(
+                "var li = document.querySelectorAll('#verify-queue .verify-row')[arguments[0]];"
+                        + "var btn = li.querySelector('.verify-accept-btn');"
+                        + "return !btn.disabled && btn.getAttribute('data-instrument') === arguments[1]"
+                        + " && li.querySelector('select').value === arguments[1];",
+                Long.valueOf(trumpetIdx), String.valueOf(raportClarinetId));
+        assertThat(trumpetPrefillOk).as("przyjęty głos: akcja możliwa, instrument z partii w selekcie i akcji").isEqualTo(true);
+
+        // (3) Głos NIEPRZYJĘTY pozostaje aktywny (akcja możliwa, chipu brak).
+        long tubaIdx = rowIndexByRole(js, "Tuba E");
+        Boolean tubaOpen = (Boolean) js.executeScript(
+                "var li = document.querySelectorAll('#verify-queue .verify-row')[arguments[0]];"
+                        + "return !!li && !li.querySelector('.verify-accept-chip')"
+                        + " && !li.querySelector('.verify-accept-btn').disabled;", Long.valueOf(tubaIdx));
+        assertThat(tubaOpen).as("nieprzyjęty głos: bez znaczenia przyjęcia, akcja dostępna").isEqualTo(true);
+
+        // (4) Sygnał „brak mapowania” nie kłóci się ze stanem „przyjęte” głosu bez mapowania AI.
+        boolean trumpetNoMiss = !(Boolean) js.executeScript(
+                "return !!document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".querySelector('.verify-tagmiss');", Long.valueOf(trumpetIdx));
+        assertThat(trumpetNoMiss).as("głos przyjęty: sygnał „brak mapowania” stłumiony").isEqualTo(true);
+
+        // (5) Licznik przyjętych startuje od stanu serwera — nie od zera;
+        // po rozszerzeniu kolejki o karty luk docelowo „2 z 6”.
+        String counter = wait.until(d -> {
+            org.openqa.selenium.WebElement c = d.findElement(org.openqa.selenium.By.cssSelector("#verify-queue .verify-count"));
+            String t = c.getText();
+            return t.contains("z") ? t : null;
+        });
+        assertThat(counter).as("licznik po ponownym otwarzeniu").contains("Przyjęte: 2");
+
+        // Baza: zero dubli — raport jest stanem tylko-do-odczytu dla przyjętych partii.
+        assertThat(partCount()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("etap przyjmowania głosów: „Ten głos nie będzie używany” bezpośrednio na karcie głosu — odwracalne; na głosie przyjętym akcji brak")
+    void unusedVoiceButtonOnAcceptanceStage() throws Exception {
+        seedSucceededAnalysis();
+        // Głos przyjęty w poprzedniej sesji (chip na karcie) — na nim akcja „nie używam” nie może istnieć.
+        jdbcTemplate.update(
+                "INSERT INTO composition_instruments (composition_id, instrument_id, instrument_role,"
+                        + " page_from, page_to, score_file_id, source, confidence_score, verified_by,"
+                        + " verified_at, created_at, updated_at)"
+                        + " VALUES (?, ?, 'Saksofon altowy', 9, 10, ?, 'HYBRID', 0.85, 'seed',"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                compositionId, resolvedSaxInstrumentId, scoreFileId);
+
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        driver.get(baseUrl() + "/bands/1/compositions/" + compositionId + "/verify-ai");
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        // Wzajemna wykluczalność: karta głosu PRZYJĘTEGO nie oferuje oznaczenia „nie używam”.
+        Boolean acceptedRowsWithoutBtn = (Boolean) js.executeScript(
+                "var rows = Array.prototype.filter.call(document.querySelectorAll('#verify-queue .verify-row'),"
+                        + " function (li) { return !!li.querySelector('.verify-accept-chip'); });"
+                        + "return rows.length > 0 && rows.every(function (li) {"
+                        + "      return !li.querySelector('button.voice-exclude-btn'); });");
+        assertThat(acceptedRowsWithoutBtn).as("głos przyjęty: brak akcji „nie używam”").isEqualTo(true);
+
+        // Karta głosu do oznaczenia: pierwszy wiersz z aktywnym przyciskiem (lista przycisków
+        // pomija głosy przyjęte — indeks przycisku ≠ indeks wiersza, więc zawsze operuję na SWYM wierszu).
+        Boolean rowFound = (Boolean) js.executeScript(
+                "var rows = Array.prototype.slice.call(document.querySelectorAll('#verify-queue .verify-row'));"
+                        + "var li = null;"
+                        + "for (var i = 0; i < rows.length; i++) { if (rows[i].querySelector('button.voice-exclude-btn')) { li = rows[i]; break; } }"
+                        + "if (!li) { return false; }"
+                        + "window.__verifyRowUnderTest = li;"
+                        + "return true;");
+        assertThat(rowFound).as("karta głosu z akcją „nie używam” dostępna").isEqualTo(true);
+
+        // Oznaczenie → wiersz w score_page_exclusions + wizualny stan karty (klasa + chip).
+        js.executeScript("window.__verifyRowUnderTest.querySelector('button.voice-exclude-btn').click();");
+        waitForVoiceExcludeState(js, true);
+        Integer exCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM score_page_exclusions", Integer.class);
+        assertThat(exCount).as("znaczenie „nie używam” zapisane po stronie serwera").isEqualTo(1);
+
+        // Odwrócenie: „Przywróć ten głos” → znaczenie znika z tabeli i ze stanu karty.
+        js.executeScript("window.__verifyRowUnderTest.querySelector('button.voice-exclude-btn').click();");
+        waitForVoiceExcludeState(js, false);
+        Integer exCount2 = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM score_page_exclusions", Integer.class);
+        assertThat(exCount2).as("po „Przywróć” znaczenie znika z tabeli").isEqualTo(0);
+    }
+
+    private void waitForVoiceExcludeState(JavascriptExecutor js, boolean expectedExcluded) throws Exception {
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (System.currentTimeMillis() < deadline) {
+            Boolean st = (Boolean) js.executeScript(
+                    "var li = window.__verifyRowUnderTest;"
+                            + "return !!li && li.classList.contains('voice-excluded') == arguments[0]"
+                            + " && !!li.querySelector('.voice-exclude-chip') == arguments[0];",
+                    Boolean.valueOf(expectedExcluded));
+            if (Boolean.TRUE.equals(st)) { return; }
+            awaitPageSettled();
+        }
+        String diag = (String) js.executeScript(
+                "var li = window.__verifyRowUnderTest;"
+                        + "if (!li) { return 'STALE ROW REF'; }"
+                        + "var st = li.querySelector('[id^=row-status]');"
+                        + "return 'class=' + li.className + ' | status=' + (st ? st.textContent : '(brak)') + ' | btn=' + (li.querySelector('button.voice-exclude-btn') || {}).textContent;");
+        throw new AssertionError("Stan „nie używany” (" + expectedExcluded + ") po 15 s. DIAG: " + diag);
     }
 
     private void awaitPageSettled() {

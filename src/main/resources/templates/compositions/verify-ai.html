@@ -41,14 +41,16 @@
                 <div class="verify-row-head">
                     <h4 class="verify-role" th:text="${row.role}">Głos</h4>
                     <span class="verify-range"
-                          th:text="'s. ' + ${row.pageFrom} + (row.pageFrom == row.pageTo ? '' : '–' + row.pageTo)"></span>
+                          th:text="${row.pageFrom == row.pageTo ? 's. ' + row.pageFrom : 's. ' + row.pageFrom + '–' + row.pageTo}">s. 1</span>
                     <!-- Tag / mapowanie głosu: widoczne w karcie i skorygowalne w selectcie poniżej. -->
                     <span class="verify-instchip" th:if="${row.instrumentIdOrNull != null}"
                           th:text="'→ ' + ${row.instrumentNameOrNull != null ? row.instrumentNameOrNull : 'instrument w zespole'}"></span>
-                    <span class="verify-tagchip" th:if="${row.instrumentIdOrNull == null and row.teamTag != null and row.teamTag != ''}"
+                    <span class="verify-tagchip" th:if="${row.instrumentIdOrNull == null and row.teamTag != null and row.teamTag != '' and row.acceptedPart == null}"
                           th:text="'tag: ' + ${row.teamTag} + ' (bez głosu w zespole)'"></span>
-                    <span class="verify-tagmiss" th:if="${row.instrumentIdOrNull == null and (row.teamTag == null or row.teamTag == '')}"
+                    <span class="verify-tagmiss" th:if="${row.instrumentIdOrNull == null and (row.teamTag == null or row.teamTag == '') and row.acceptedPart == null}"
                           th:text="'brak mapowania — wybierz instrument'">brak mapowania</span>
+                    <span class="verify-accept-chip" th:if="${row.acceptedPart != null}"
+                          th:text="${row.acceptedLabel()}">Przyjęte</span>
                 </div>
 
 
@@ -64,10 +66,12 @@
                     <div class="verify-grid2">
                         <label class="verify-field"><span>Strona od</span>
                             <input type="number" min="1" th:max="${report.pageCount != null ? report.pageCount : 999}"
-                                   th:id="'fix-from-' + ${rowStat.index}" th:value="${row.pageFrom}"></label>
+                                   th:id="'fix-from-' + ${rowStat.index}"
+                                   th:value="${row.acceptedPart != null ? row.acceptedPart.from : row.pageFrom}"></label>
                         <label class="verify-field"><span>Strona do</span>
                             <input type="number" min="1" th:max="${report.pageCount != null ? report.pageCount : 999}"
-                                   th:id="'fix-to-' + ${rowStat.index}" th:value="${row.pageTo}"></label>
+                                   th:id="'fix-to-' + ${rowStat.index}"
+                                   th:value="${row.acceptedPart != null ? row.acceptedPart.to : row.pageTo}"></label>
                     </div>
                     <div class="verify-lp" th:if="${report.fileId != null and report.pageCount != null}">
                         <figure class="verify-lp-page" data-lp="from" th:data-row="${rowStat.index}">
@@ -86,13 +90,13 @@
                         </figure>
                     </div>
                     <div class="verify-field">
-                        <span>Instrument (opcjonalnie — bez wyboru AI zaproponuje sama mapowanie)</span>
+                        <span>Instrument</span>
                         <select th:id="'fix-inst-' + ${rowStat.index}">
                             <option value="">— domyślne mapowanie —</option>
                             <option th:each="inst : ${report.instruments}"
                                     th:value="${inst.id}"
                                     th:text="${inst.name}"
-                                    th:selected="${row.instrumentIdOrNull != null and inst.id == row.instrumentIdOrNull}"></option>
+                                    th:selected="${(row.acceptedPart != null and row.acceptedPart.instrumentId != null) ? (inst.id == row.acceptedPart.instrumentId) : (row.instrumentIdOrNull != null and inst.id == row.instrumentIdOrNull)}"></option>
                         </select>
                     </div>
                     <span class="verify-row-status" th:id="'row-status-' + ${rowStat.index}" role="status"></span>
@@ -106,11 +110,18 @@
                                 th:data-role="${row.role}"
                                 th:data-ai-from="${row.pageFrom}"
                                 th:data-ai-to="${row.pageTo}"
-                                th:data-instrument="${row.instrumentIdOrNull != null ? row.instrumentIdOrNull : ''}">
+                                th:data-instrument="${row.acceptedPart != null ? (row.acceptedPart.instrumentId != null ? row.acceptedPart.instrumentId : '') : (row.instrumentIdOrNull != null ? row.instrumentIdOrNull : '')}">
                             Przyjmij ten głos
                         </button>
+                        <button type="button" class="secondary voice-exclude-btn"
+                                th:if="${row.acceptedPart == null}"
+                                th:id="'voice-exclude-row-' + ${rowStat.index}"
+                                th:data-ai-from="${row.pageFrom}"
+                                th:data-ai-to="${row.pageTo}">
+                            Ten głos nie będzie używany
+                        </button>
                         <span class="verify-count" role="status"
-                              th:text="${#strings.concat('Przyjęte: 0 z ' + report.rowCount(), ' głosów')}"></span>
+                              th:text="${#strings.concat('Przyjęte: ' + report.acceptedCount() + ' z ' + report.rowCount(), ' głosów')}">Przyjęte: 0 z 0</span>
                     </div>
                     <nav class="verify-nav" aria-label="Nawigacja po kartach głosów">
                         <button type="button" class="secondary verify-nav-btn" data-verify-nav="prev"
@@ -204,6 +215,11 @@
 .verify-row-status.ok  { color: #047857; }
 
 .verify-accept-btn { white-space: nowrap; font-size: 0.9rem; flex: 1 1 auto; display: inline-flex; justify-content: center; }
+/* „Nie używam tego głosu”: decyzja w trakcie przyjmowania głosów — karta przytłumiona,
+   przycisk odwracalny (semantyka 1:1 z kartami luk; strona zajęta partią nie wejdzie — 400). */
+.voice-exclude-btn { white-space: nowrap; font-size: 0.85rem; flex: 1 1 auto; }
+.verify-row.voice-excluded { background: #f6f1e3; }
+.voice-exclude-chip { margin-left: auto; font-size: 0.78rem; color: #6b5d3f; background: #fff8ea; border: 1px solid #c9b98a; border-radius: 999px; padding: 0.08rem 0.55rem; }
 .verify-row.is-accepted { opacity: 0.72; }
 .verify-row.is-accepted .verify-fix,
 .verify-row.is-accepted .verify-accept-btn,
@@ -357,7 +373,9 @@
     }
 
     // ── Licznik przyjętych ────────────────────────────────────────────────────
-    function countAccepted() { return document.querySelectorAll('#verify-queue .verify-row.is-accepted').length; }
+    /* Źródłem prawdy o przyjętych głosach jest chip (jest i przy ponownym rysunku, i po akcji) —
+       klasa is-accepted jest tylko stanem wizualnym w trakcie sesji. */
+    function countAccepted() { return document.querySelectorAll('#verify-queue .verify-row .verify-accept-chip').length; }
     function totalRows() { return cardList().length; }
     /* Licznik żyje w stopce każdej karty — aktualizujemy wszystkie instancje naraz. */
     function bumpCount() {
@@ -369,6 +387,10 @@
 
     function markAccepted(rowEl, label) {
         rowEl.classList.add('is-accepted');
+        // Idempotencja: po ponownym rysunku karta przyjętego głosu może już nosić chip —
+        // odświeżamy go zamiast dokładać drugą kopię.
+        var prevChip = rowEl.querySelector('.verify-accept-chip');
+        if (prevChip) { prevChip.remove(); }
         var chip = document.createElement('span');
         chip.className = 'verify-accept-chip';
         chip.textContent = label || 'Przyjęto';
@@ -779,6 +801,52 @@
         refreshGapsAndNav();
         applyPendingFromExposed(exposedPagesForRow(btn, f0, t0), f0, t0);
     }
+
+    // ── „Nie używam tego głosu” na etapie przyjmowania głosów ─────────────────
+    /* Semantyka 1:1 z kartami luk: znaczenie zakresu AI w tabeli score_page_exclusions,
+       odwracalne; strona objęta już przyjętą partią nie może wejść (serwer: 400,
+       wzajemna wykluczalność). Po znaczeniu luki się przeliczają. */
+    document.querySelectorAll('#verify-queue button.voice-exclude-btn[data-ai-from]').forEach(function (btn) {
+        var rowEl = btn.closest('.verify-row');
+        if (!rowEl) { return; }
+        function ft() {
+            return [parseInt(btn.getAttribute('data-ai-from'), 10), parseInt(btn.getAttribute('data-ai-to'), 10)];
+        }
+        function excludedNow() { return !!excludedCoveringRange(ft()[0], ft()[1]); }
+        function applyState(excluded) {
+            rowEl.classList.toggle('voice-excluded', excluded);
+            btn.textContent = excluded ? 'Przywróć ten głos' : 'Ten głos nie będzie używany';
+            var chip = rowEl.querySelector('.voice-exclude-chip');
+            if (excluded && !chip) {
+                chip = document.createElement('span');
+                chip.className = 'voice-exclude-chip';
+                chip.textContent = 'Nie używany w utworze';
+                (rowEl.querySelector('.verify-row-head') || rowEl).appendChild(chip);
+            } else if (!excluded && chip) { chip.remove(); }
+        }
+        applyState(excludedNow()); /* bootstrap: znaczenia zapisane wcześniej również widoczne */
+        btn.addEventListener('click', function () {
+            var r = ft();
+            var restore = excludedNow();
+            btn.disabled = true;
+            sendJson(restore ? restoreUrl : excludeUrl, { pageFrom: r[0], pageTo: r[1] }, function (payload, err) {
+                if (err) {
+                    btn.disabled = false;
+                    setStatus(btn.id.replace('voice-exclude-row-', ''),
+                        (restore ? 'Nie przywrócono — ' : 'Nie oznaczono „nie używam” — ') + (err.message || ''), true);
+                    return;
+                }
+                if (restore) { applyClearLocal(r[0], r[1]); } else { applyMarkLocal(r[0], r[1]); }
+                btn.disabled = false;
+                applyState(!restore);
+                setStatus(btn.id.replace('voice-exclude-row-', ''),
+                    restore
+                        ? 'Przywrócono: str. ' + r[0] + (r[0] === r[1] ? '' : '–' + r[1]) + ' wracają do kolejki przyjęć.'
+                        : 'Oznaczono „nie używam”: str. ' + r[0] + (r[0] === r[1] ? '' : '–' + r[1]) + ' nie wejdą do partytury.', false);
+                refreshGapsAndNav();
+            });
+        });
+    });
 
     // ── akceptacja pojedynczego głosu z korektą zakresu/instrumentu ───────────
     document.querySelectorAll('#verify-queue button.verify-accept-btn[data-role]').forEach(function (btn) {
