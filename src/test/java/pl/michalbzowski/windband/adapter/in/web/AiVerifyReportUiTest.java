@@ -3,6 +3,7 @@ package pl.michalbzowski.windband.adapter.in.web;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -60,6 +61,9 @@ class AiVerifyReportUiTest extends UiTestBase {
 
     /** Instrument do wyboru w korekcie (nazwa „Klarnety raportowe …") — dokładny id ze seedu. */
     private long raportClarinetId;
+
+    /** Instrument bandu 1 z seedu „dwa głosy tego samego tagu” (puzony basowy/wiolinowy). */
+    private long sameTagInstrumentId;
 
     /** Utwór + nuty (10 stron) + SUCCEEDED analiza z czterema głosami: dwa czyste, luka, przekroczenie. */
     private void seedSucceededAnalysis() throws Exception {
@@ -268,7 +272,7 @@ class AiVerifyReportUiTest extends UiTestBase {
         // (2) Korekta zakresu „Trąbka I” 2–4 → 3–4 + jawny wybór instrumentu → HYBRID.
         long trumpetIdx = rowIndexByRole(js, "Trąbka I");
         assertThat(trumpetIdx).isGreaterThanOrEqualTo(0L);
-        js.executeScript("document.getElementById('fix-from-' + arguments[0]).value = '3';", Long.valueOf(trumpetIdx));
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = '3-4';", Long.valueOf(trumpetIdx));
         js.executeScript(
                 "var s = document.getElementById('fix-inst-' + arguments[0]);"
                         + "s.value = arguments[1]; s.dispatchEvent(new Event('change', {bubbles: true}));",
@@ -508,7 +512,7 @@ class AiVerifyReportUiTest extends UiTestBase {
         long instrumentId = raportClarinetId;
 
         // Korekta zakresu 5–7 → 5–6 + jawny wybór instrumentu → akceptacja = aktualizacja partii.
-        js.executeScript("document.getElementById('fix-to-' + arguments[0]).value = '6';",
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = '5-6';",
                 Long.valueOf(tubaIdx));
         js.executeScript(
                 "var s = document.getElementById('fix-inst-' + arguments[0]);"
@@ -692,11 +696,10 @@ class AiVerifyReportUiTest extends UiTestBase {
 
         String saxPrefill = (String) js.executeScript(
                 "var li = document.querySelectorAll('#verify-queue .verify-row')[arguments[0]];"
-                        + "var ins = Array.prototype.slice.call(li.querySelectorAll('input[type=number]'));"
-                        + "return ins.map(function (e) { return e.value; }).join(',')"
-                        + " + '|' + li.querySelector('select').value;", Long.valueOf(saxIdx));
-        assertThat(saxPrefill).as("pole korekty pre-wczytane z ostatecznych wartości przyjętych partii")
-                .contains("9,10").contains(String.valueOf(resolvedSaxInstrumentId));
+                        + "var ins = li.querySelector('input[type=text]');"
+                        + "return (ins ? ins.value : '') + '|' + li.querySelector('select').value;", Long.valueOf(saxIdx));
+        assertThat(saxPrefill).as("pole korekty pre-wczytane z ostatecznych wartości przyjętych partii (jeden zapis zakresu)")
+                .contains("9-10").contains(String.valueOf(resolvedSaxInstrumentId));
 
         String saxChip = (String) js.executeScript(
                 "return document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
@@ -796,6 +799,162 @@ class AiVerifyReportUiTest extends UiTestBase {
         waitForVoiceExcludeState(js, false);
         Integer exCount2 = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM score_page_exclusions", Integer.class);
         assertThat(exCount2).as("po „Przywróć” znaczenie znika z tabeli").isEqualTo(0);
+    }
+
+    // ───────────── Jedno pole zakresu stron — składnia jak w druku („9-10", „9 -10", „3,6", „9") ─────────────
+
+    @Test
+    @DisplayName("pole zakresu: „9-10” = przyjęcie głosu na tym zakresie (jeden zapis zamiast dwóch pól)")
+    void rangeField_acceptsContinuousRange() throws Exception {
+        seedSucceededAnalysis();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        WebElement entry = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("ai-verify-entry")));
+        entry.click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        long idx = rowIndexByRole(js, "Saksofon altowy");
+        assertThat(idx).isGreaterThanOrEqualTo(0L);
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = '9-10';", Long.valueOf(idx));
+        js.executeScript("document.getElementById('accept-row-' + arguments[0]).click();", Long.valueOf(idx));
+        wait.until(d -> (Boolean) js.executeScript(
+                "return !!document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".classList.contains('is-accepted');",
+                Long.valueOf(idx)));
+
+        Map<String, Object> part = jdbcTemplate.queryForList(
+                        "SELECT page_from, page_to FROM composition_instruments WHERE composition_id = ?",
+                        compositionId).stream().findFirst().orElseThrow();
+        assertThat(String.valueOf(part.get("page_from"))).as("„9-10” → strona od").isEqualTo("9");
+        assertThat(String.valueOf(part.get("page_to"))).as("„9-10” → strona do").isEqualTo("10");
+    }
+
+    @Test
+    @DisplayName("pole zakresu: samotna cyfra „9” (także otoczona spacjami) = przyjęcie pojedynczej strony")
+    void rangeField_acceptsSinglePage() throws Exception {
+        seedSucceededAnalysis();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        WebElement entry = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("ai-verify-entry")));
+        entry.click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        long idx = rowIndexByRole(js, "Saksofon altowy");
+        assertThat(idx).isGreaterThanOrEqualTo(0L);
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = ' 9 ';", Long.valueOf(idx));
+        js.executeScript("document.getElementById('accept-row-' + arguments[0]).click();", Long.valueOf(idx));
+        wait.until(d -> (Boolean) js.executeScript(
+                "return !!document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".classList.contains('is-accepted');",
+                Long.valueOf(idx)));
+
+        Map<String, Object> part = jdbcTemplate.queryForList(
+                        "SELECT page_from, page_to FROM composition_instruments WHERE composition_id = ?",
+                        compositionId).stream().findFirst().orElseThrow();
+        assertThat(String.valueOf(part.get("page_from"))).as("„9” → strona od").isEqualTo("9");
+        assertThat(String.valueOf(part.get("page_to"))).as("„9” → pojedyncza strona").isEqualTo("9");
+    }
+
+    /** Dwa głosy tego samego tagu: puzon basowy s. 3–4, wiolinowy s. 6–7 (scenariusz puzonów z 2026-12-28). */
+    private void seedTwoVoicesSameTag() throws Exception {
+        String title = "Puzony UI-" + UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO compositions (title, description, composer, arranger, status, band_id, created_at, updated_at) VALUES (?, 'UX — dwa głosy jednego tagu', null, null, 'DRAFT', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                title);
+        compositionId = jdbcTemplate.queryForObject(
+                "SELECT id FROM compositions WHERE band_id = 1 AND title = ?", Long.class, title);
+        Path pdf = Path.of(System.getProperty("java.io.tmpdir"), "windband-verify-report", UUID.randomUUID() + ".pdf");
+        Files.createDirectories(pdf.getParent());
+        Files.write(pdf, new byte[] {0x25, 0x50, 0x44, 0x46});
+        jdbcTemplate.update(
+                "INSERT INTO score_files (composition_id, mime_type, size_bytes, sha256, storage_path, original_name, page_count, created_at) VALUES (?, 'application/pdf', 1024, 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', ?, 'Dwa puzony.pdf', ?, CURRENT_TIMESTAMP)",
+                compositionId, pdf.toString(), PAGE_COUNT);
+        scoreFileId = jdbcTemplate.queryForObject(
+                "SELECT id FROM score_files WHERE composition_id = ?", Long.class, compositionId);
+        String tag = "Puzony testowe " + UUID.randomUUID().toString().substring(0, 6);
+        Path artifact = Path.of(System.getProperty("java.io.tmpdir"), "windband-verify-report",
+                UUID.randomUUID() + "_arrangement.json");
+        Files.writeString(artifact, "[{\"role\":\"Puzon basowy\",\"teamTag\":\"" + tag + "\","
+                + "\"pageFrom\":3,\"pageTo\":4,\"confidence\":0.9},"
+                + "{\"role\":\"Puzon wiolinowy\",\"teamTag\":\"" + tag + "\","
+                + "\"pageFrom\":6,\"pageTo\":7,\"confidence\":0.88}]");
+        jdbcTemplate.update(
+                "INSERT INTO score_analysis (composition_id, score_file_id, phase, runner_ref, error_message, arrangement_json_path, arrangement_musicxml_path, arrangement_mid_path, validation_txt_path, started_at, finished_at, created_at) VALUES (?, ?, 'SUCCEEDED', 'sa-job-verify', NULL, ?, NULL, NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                compositionId, scoreFileId, artifact.toString());
+        sameTagInstrumentId = createTestBand1Instrument(tag, 96);
+    }
+
+    @Test
+    @DisplayName("pole zakresu: „3,6” = DWA osobne przyjęcia (każdy wpis w swoim głosie tego samego tagu)")
+    void rangeField_commaList_splitsIntoSeparateAcceptances() throws Exception {
+        seedTwoVoicesSameTag();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        WebElement entry = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("ai-verify-entry")));
+        entry.click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        long idx = rowIndexByRole(js, "Puzon basowy");
+        assertThat(idx).as("karta głosu „Puzon basowy” musi istnieć").isGreaterThanOrEqualTo(0L);
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = '3,6';", Long.valueOf(idx));
+        js.executeScript("document.getElementById('accept-row-' + arguments[0]).click();", Long.valueOf(idx));
+        wait.until(d -> (Boolean) js.executeScript(
+                "var li = Array.from(document.querySelectorAll('#verify-queue .verify-row:not(.gap-card)'));"
+                        + "return li.length >= 2 && li.every(function (r) { return r.classList.contains('is-accepted'); });"));
+
+        List<Map<String, Object>> parts = jdbcTemplate.queryForList(
+                        "SELECT instrument_role, page_from, page_to, instrument_id FROM composition_instruments "
+                                + "WHERE composition_id = ? ORDER BY page_from",
+                        compositionId);
+        assertThat(parts)
+                .as("lista po przecinku = osobne przyjęcia (nie łączenie w jeden ciągły zakres 3–6)")
+                .extracting(p -> p.get("instrument_role") + ":" + p.get("page_from") + "-" + p.get("page_to"))
+                .containsExactly("Puzon basowy:3-3", "Puzon wiolinowy:6-6");
+        assertThat(parts).allSatisfy(pp -> assertThat(pp.get("instrument_id")).isEqualTo(sameTagInstrumentId));
+    }
+
+    @Test
+    @DisplayName("pole zakresu: litera i strona poza plikiem → błąd inline, nic nie jest przyjmowane")
+    void rangeField_invalidSpec_rejectedWithInlineError() throws Exception {
+        seedSucceededAnalysis();
+        loginAndNavigateTo("/bands/1/compositions/" + compositionId);
+        JavascriptExecutor js = (JavascriptExecutor) driver;
+        WebDriverWait wait = new WebDriverWait(driver, WAIT);
+        WebElement entry = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("ai-verify-entry")));
+        entry.click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(org.openqa.selenium.By.id("verify-queue")));
+
+        long idx = rowIndexByRole(js, "Saksofon altowy");
+        assertThat(idx).isGreaterThanOrEqualTo(0L);
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = 'abc';", Long.valueOf(idx));
+        js.executeScript("document.getElementById('accept-row-' + arguments[0]).click();", Long.valueOf(idx));
+        String statusText = wait.until(d -> (String) js.executeScript(
+                "var st = document.getElementById('row-status-' + arguments[0]);"
+                        + "return st && st.textContent.trim() ? st.textContent.trim() : null;",
+                Long.valueOf(idx)));
+        assertThat(statusText).as("błąd podany inline, tuż przy polu").isNotEmpty();
+        boolean accepted = (Boolean) js.executeScript(
+                "return !!document.querySelectorAll('#verify-queue .verify-row')[arguments[0]]"
+                        + ".classList.contains('is-accepted');",
+                Long.valueOf(idx));
+        assertThat(accepted).as("zła składnia nie akceptuje głosu").isFalse();
+        assertThat(partCount()).isEqualTo(0L);
+
+        // Strona 15 > pageCount (10) → również błąd, partii nadal brak.
+        js.executeScript("document.getElementById('fix-range-' + arguments[0]).value = '15';", Long.valueOf(idx));
+        js.executeScript("document.getElementById('accept-row-' + arguments[0]).click();", Long.valueOf(idx));
+        wait.until(d -> (Boolean) js.executeScript(
+                "var st = document.getElementById('row-status-' + arguments[0]);"
+                        + "return st && st.textContent.trim().length > 0;",
+                Long.valueOf(idx)));
+        assertThat(partCount()).as("zakres poza stronami pliku nie tworzy partii").isEqualTo(0L);
     }
 
     private void waitForVoiceExcludeState(JavascriptExecutor js, boolean expectedExcluded) throws Exception {
