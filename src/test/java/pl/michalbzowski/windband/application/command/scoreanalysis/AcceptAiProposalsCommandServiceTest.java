@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -718,41 +717,42 @@ class AcceptAiProposalsCommandServiceTest {
         verify(exclusionService).removeOverlap(composition, scoreFile, 8, 9);
     }
 
-    // ───────────── TAG = JEDEN GŁOS (merging sąsiednich partii tego samego instrumentu) ─────────────
+    // ───────────── TAG = ZBIÓR GŁOSÓW (różne role na jednym instrumencie to osobne głosy) ─────────────
 
     @Test
-    @DisplayName("druga rola na tym samym instrumencie, ze sąsiednim zakresem (Flet I + Flet II) → jedna wspólna partia, nie dwie")
-    void secondRoleOfSameInstrumentMergesIntoExistingAdjacentPart() throws Exception {
+    @DisplayName("druga rola na tym samym instrumencie, nawet ze sąsiednim zakresem (Puzon I + Puzon II) → osobne partie, TAG je tylko grupuje")
+    void secondRoleOfSameInstrumentAdjacentRangeStaysSeparateVoices() throws Exception {
         Files.writeString(workDir.resolve("arrangement.json"), """
                 [
-                  {"role":"Flet I","pageFrom":2,"pageTo":2,"confidence":0.8},
-                  {"role":"Flet II","pageFrom":3,"pageTo":3,"confidence":0.75}
+                  {"role":"Puzon I","pageFrom":3,"pageTo":4,"confidence":0.8},
+                  {"role":"Puzon II","pageFrom":5,"pageTo":6,"confidence":0.75}
                 ]""");
         when(instrumentRepository.findByIdAndBandId(12L, BAND_ID)).thenReturn(Optional.of(flet));
 
-        CompositionInstrument fletI = mock(CompositionInstrument.class);
-        when(fletI.getId()).thenReturn(50L);
-        when(fletI.getInstrument()).thenReturn(flet);
-        when(fletI.getInstrumentRole()).thenReturn("Flet I");
-        when(fletI.getPageFrom()).thenReturn(2);
-        when(fletI.getPageTo()).thenReturn(2);
-        when(partRepository.findAllByComposition(composition)).thenReturn(List.of(fletI));
-        when(partRepository.findById(50L)).thenReturn(Optional.of(fletI));
+        CompositionInstrument puzonI = mock(CompositionInstrument.class);
+        when(puzonI.getId()).thenReturn(50L);
+        when(puzonI.getInstrument()).thenReturn(flet);
+        when(puzonI.getInstrumentRole()).thenReturn("Puzon I");
+        when(puzonI.getPageFrom()).thenReturn(3);
+        when(puzonI.getPageTo()).thenReturn(4);
+        when(partRepository.findAllByComposition(composition)).thenReturn(List.of(puzonI));
 
         AcceptAiProposalsCommandService.AcceptCorrectedResult result = service.acceptCorrected(
                 COMPOSITION_ID, BAND_ID, ANALYSIS_ID,
                 List.of(new AcceptAiProposalsCommandService.AcceptedRowCorrected(
-                        "Flet II", 3, 3, 3, 3, 12L)),
+                        "Puzon II", 5, 6, 5, 6, 12L)),
                 VERIFIER);
 
         assertThat(result.created()).isEqualTo(1);
-        // partia „Flet I” zostaje ROZSZERZONA do unii 2–3 zamiast tworzenia drugiej partii na 3–3
-        verify(fletI).updateMapping(flet, "Flet I", 2, 3, scoreFile);
-        Mockito.verify(fletI).verify(eq(VERIFIER), any());
-        verify(partRepository).save(fletI);
-        // żadna nowa partia „Flet II” nie trafia do bazy — JEDEN głos „Flet” dla jednego odtwarzacza
-        verify(partRepository, never()).save(argThat(part ->
-                "Flet II".equals(part.getInstrumentRole())));
+        // istniejąca partia „Puzon I” NIE zostaje rozszerzona — unia sąsiadów nie wchodzi w grę
+        verify(puzonI, never()).updateMapping(any(Instrument.class), any(), anyInt(), anyInt(), any(ScoreFile.class));
+        Mockito.verify(puzonI, never()).verify(eq(VERIFIER), any());
+        // nowa partia „Puzon II” powstaje osobno z własnym zakresem — jeden TAG (instrument) = wiele głosów
+        ArgumentCaptor<CompositionInstrument> captor = ArgumentCaptor.forClass(CompositionInstrument.class);
+        verify(partRepository).save(captor.capture());
+        assertThat(captor.getValue().getInstrumentRole()).isEqualTo("Puzon II");
+        assertThat(captor.getValue().getPageFrom()).isEqualTo(5);
+        assertThat(captor.getValue().getPageTo()).isEqualTo(6);
     }
 
     @Test
