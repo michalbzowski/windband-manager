@@ -63,16 +63,12 @@
 
                 <!-- Podgląd stron zakresu głosu: pojedynczy rząd (od/do) w formularzu korekty poniżej. -->
                 <form class="verify-fix" data-row-form>
-                    <div class="verify-grid2">
-                        <label class="verify-field"><span>Strona od</span>
-                            <input type="number" min="1" th:max="${report.pageCount != null ? report.pageCount : 999}"
-                                   th:id="'fix-from-' + ${rowStat.index}"
-                                   th:value="${row.acceptedPart != null ? row.acceptedPart.from : row.pageFrom}"></label>
-                        <label class="verify-field"><span>Strona do</span>
-                            <input type="number" min="1" th:max="${report.pageCount != null ? report.pageCount : 999}"
-                                   th:id="'fix-to-' + ${rowStat.index}"
-                                   th:value="${row.acceptedPart != null ? row.acceptedPart.to : row.pageTo}"></label>
-                    </div>
+                    <!-- Jedno pole zakresu (skladnia jak w druku: „9-10", „3,6" — decyzja 2026-12-28). -->
+                    <label class="verify-field verify-range-field"><span>Strony głosu</span>
+                        <input type="text" inputmode="text" autocomplete="off" spellcheck="false"
+                               placeholder="np. 9-10 albo 3,6"
+                               th:id="'fix-range-' + ${rowStat.index}"
+                               th:value="${(row.acceptedPart != null) ? ((row.acceptedPart.from == row.acceptedPart.to) ? row.acceptedPart.from : (row.acceptedPart.from + '-' + row.acceptedPart.to)) : ((row.pageFrom == row.pageTo) ? row.pageFrom : (row.pageFrom + '-' + row.pageTo))}"></label>
                     <div class="verify-lp" th:if="${report.fileId != null and report.pageCount != null}">
                         <figure class="verify-lp-page" data-lp="from" th:data-row="${rowStat.index}">
                             <img th:id="'lp-from-' + ${rowStat.index}"
@@ -433,26 +429,154 @@
         return base + '/files/' + fileId + '/thumb?page=' + page + '&width=240';
     }
 
-    function wirePreview(n) {
-        var fromInput = document.getElementById('fix-from-' + n);
-        var toInput = document.getElementById('fix-to-' + n);
-        if (!fromInput || !toInput) { return; }
+    // ────── Pole zakresu stron: „9", „9-10", „3,6" (spacje tolerowane; „10-9" → „9-10") ──────
+    function parsePageSpec(str) {
+        var out = { ok: false, error: '', segments: [] };
+        var raw = String(str == null ? '' : str).trim();
+        if (!raw) { out.error = 'Podaj strony głosu — np. 9-10 albo 3,6.'; return out; }
+        var parts = raw.split(',');
+        for (var i = 0; i < parts.length; i++) {
+            var token = parts[i];
+            var t = token.replace(/\s+/g, ''); /* „1 -4" → „1-4" */
+            if (!/^\d+$/.test(t) && !/^\d+-\d+$/.test(t)) {
+                out.error = '„' + token + '” — podaj liczby stron (np. 9 albo 9-10).';
+                return out;
+            }
+            var dash = t.indexOf('-');
+            var a = dash >= 0 ? t.slice(0, dash) : t;
+            var b = dash >= 0 ? t.slice(dash + 1) : a;
+            if (a === '' || b === '') { out.error = '„' + token + '” — niedopuszczalny zapis zakresu.'; return out; }
+            var from = parseInt(a, 10);
+            var to = parseInt(b, 10);
+            if (from < 1 || to < 1) { out.error = 'Strony liczą się od 1.'; return out; }
+            if (pageCount && (from > pageCount || to > pageCount)) {
+                out.error = 'Strony muszą mieścić się w zakresie 1–' + pageCount + '.';
+                return out;
+            }
+            if (from > to) { var swap = from; from = to; to = swap; } /* „10-9" → „9-10" */
+            out.segments.push([from, to]);
+        }
+        out.ok = true;
+        return out;
+    }
 
-        function update(which, input) {
-            var page = parseInt(input.value, 10);
+    /* Przyjęcie jednego zakresu na jednym głosie — wspólna ścieżka dla trybu pojedynczego i listowego. */
+    function deliverAccept(btn, rowEl, idx, from, to, instrumentId, onSettled) {
+        var row = {
+            role: btn.getAttribute('data-role'),
+            aiPageFrom: parseInt(btn.getAttribute('data-ai-from'), 10),
+            aiPageTo:   parseInt(btn.getAttribute('data-ai-to'), 10),
+            pageFrom: from,
+            pageTo: to,
+            instrumentId: instrumentId
+        };
+        btn.disabled = true;
+        sendRows([row], function (payload, err) {
+            if (err) {
+                btn.disabled = false;
+                setStatus(idx, 'Nie przyjęto — ' + (err.message || ''), true);
+                if (onSettled) { onSettled(false); }
+                return;
+            }
+            var created = payload && (payload.created != null ? payload.created : 0);
+            if (created === 0) {
+                setStatus(idx, 'Pominięto: taki part już istnieje w utworze.', true);
+                btn.disabled = false;
+                if (onSettled) { onSettled(false); }
+                return;
+            }
+            markAccepted(rowEl, payload && payload.correctedRows > 0 ? 'Przyjęto (z korektą)' : 'Przyjęto');
+            setStatus(idx, '', false);
+            var clearedNoteRow = (payload && payload.exclusionsCleared && payload.exclusionsCleared.length)
+                ? ' Znaczenie „nie używam” na tych stronach zdjęte.' : '';
+            toast('Głos „' + row.role + '” przyjęty.' + clearedNoteRow, 'success');
+            /* Korekta nadpisała istniejącą partię — usuwamy jej STARY zakres z pokrycia;
+               odsłonięte strony (np. s. 14 po 1–13) stają się lukami do oznaczenia. */
+            if (payload && payload.superseded) {
+                for (var sp = 0; sp < payload.superseded.length; sp++) {
+                    var sf = payload.superseded[sp].pageFrom;
+                    var stp = payload.superseded[sp].pageTo;
+                    for (var pr = partRanges.length - 1; pr >= 0; pr--) {
+                        if (partRanges[pr].from === sf && partRanges[pr].to === stp) { partRanges.splice(pr, 1); break; }
+                    }
+                }
+            }
+            sessionAccepted.push({ from: from, to: to });
+            applyClearLocal(from, to); /* przyjęcie zmywa znaczenie po stronie serwera — odbicie lokalne */
+            refreshGapsAndNav();
+            /* Po przyjęciu skróconego zakresu „Następny" wskazuje odsłoniętą lukę (np. s. 14 po 1–13). */
+            applyPendingFromExposed(exposedPagesForRow(btn, from, to), from, to);
+            var next = firstPendingIdx(activeIdx + 1);
+            showCard(next >= 0 ? next : activeIdx);
+            if (onSettled) { onSettled(true); }
+        });
+    }
+
+    /* Lista „3,6" = osobne przyjęcia: każdy wpis musi leżeć w zakresie AI któregoś głosu z kolejki.
+       Głos przyjmuje co najwyżej JEDEN wpis — partia to jeden ciągły zakres (reguła bazy). */
+    function acceptRangeList(ownIdx, fix) {
+        var candidates = document.querySelectorAll('#verify-queue .verify-row:not(.gap-card) .verify-accept-btn[data-role]');
+        var plan = [];
+        for (var s = 0; s < fix.segments.length; s++) {
+            var seg = fix.segments[s];
+            var matched = null;
+            var reused = null;
+            for (var c = 0; c < candidates.length; c++) {
+                var b = candidates[c];
+                var usedByOther = false;
+                for (var u = 0; u < plan.length; u++) { if (plan[u].btn === b) { usedByOther = true; break; } }
+                var inAi = seg[0] >= parseInt(b.getAttribute('data-ai-from'), 10)
+                         && seg[1] <= parseInt(b.getAttribute('data-ai-to'), 10);
+                if (!inAi) { continue; }
+                if (usedByOther) { reused = b; break; }
+                matched = b;
+                break;
+            }
+            if (!matched) {
+                var label = seg[0] + (seg[0] === seg[1] ? '' : '–' + seg[1]);
+                setStatus(ownIdx, reused !== null
+                        ? 'Strony ' + label + ': ten głos jest już objęty innym wpisem z listy. Zakres jednego głosu podaj jako ciągły (np. 3-6) albo wskaż strony innego głosu.'
+                        : 'Strony ' + label + ' nie mieszczą się w zakresie żadnego głosu z raportu — wpisz strony z zakresów kart.', true);
+                return;
+            }
+            plan.push({ btn: matched, seg: seg });
+        }
+        for (var d = 0; d < plan.length; d++) { plan[d].btn.disabled = true; }
+        function step(i) {
+            if (i >= plan.length) { return; }
+            var p = plan[i];
+            var idx2 = p.btn.id.replace('accept-row-', '');
+            deliverAccept(p.btn, p.btn.closest('.verify-row'), idx2, p.seg[0], p.seg[1], fix.instrument, function (ok) {
+                if (!ok) {
+                    for (var k = i; k < plan.length; k++) { plan[k].btn.disabled = false; }
+                    return; /* niepowodzenie zatrzymuje resztę listy — błąd widoczny inline w statusie */
+                }
+                step(i + 1);
+            });
+        }
+        step(0);
+    }
+
+    function wirePreview(n) {
+        var rangeInput = document.getElementById('fix-range-' + n);
+        if (!rangeInput) { return; }
+
+        function setPreview(which, page) {
             var img = document.getElementById((which === 'from' ? 'lp-from-' : 'lp-to-') + n);
             var cap = document.getElementById((which === 'from' ? 'lp-from-cap-' : 'lp-to-cap-') + n);
-            if (isNaN(page) || !img) { return; }
-            if (page < 1) { page = 1; }
-            if (pageCount && page > pageCount) { page = pageCount + 1; } /* celowo za górną granicą: użytkownik widzi, co robi */
+            if (isNaN(page) || page < 1 || !img) { return; }
             var src = thumbSrc(Math.min(page, pageCount));
             img.src = src || (img.getAttribute('src') || '');
             if (cap) { cap.textContent = page; }
-            onRangeEdited(n); /* luki + cel „Następnego" od razu reagują na nową wartość */
         }
 
-        fromInput.addEventListener('input', function () { update('from', fromInput); });
-        toInput.addEventListener('input', function () { update('to', toInput); });
+        rangeInput.addEventListener('input', function () {
+            var spec = parsePageSpec(rangeInput.value);
+            if (!spec.ok || !spec.segments.length) { return; } /* niedopuszczalny zapis — podgląd bez zmian */
+            setPreview('from', spec.segments[0][0]);
+            setPreview('to', spec.segments[spec.segments.length - 1][1]);
+            onRangeEdited(n); /* luki + cel „Następnego" od razu reagują na nową wartość */
+        });
     }
 
     // ── Luki: niepokryte strony → karta do oznaczenia nowym tagiem ───────────
@@ -795,9 +919,10 @@
         if (!btn) { return; }
         var rowEl = btn.closest ? btn.closest('.verify-row') : null;
         if (rowEl && rowEl.classList.contains('is-accepted')) { return; }
-        var f0 = parseInt(document.getElementById('fix-from-' + n).value, 10);
-        var t0 = parseInt(document.getElementById('fix-to-' + n).value, 10);
-        if (isNaN(f0) || isNaN(t0)) { return; }
+        var spec = parsePageSpec(document.getElementById('fix-range-' + n).value);
+        if (!spec.ok || !spec.segments.length) { return; }
+        var f0 = spec.segments[0][0];
+        var t0 = spec.segments[spec.segments.length - 1][1];
         refreshGapsAndNav();
         applyPendingFromExposed(exposedPagesForRow(btn, f0, t0), f0, t0);
     }
@@ -855,10 +980,14 @@
         rowEl.dataset.wired = '1';
 
         function readFix(n) {
-            var from = parseInt(document.getElementById('fix-from-' + n).value, 10);
-            var to   = parseInt(document.getElementById('fix-to-' + n).value, 10);
+            var spec = parsePageSpec(document.getElementById('fix-range-' + n).value);
             var sel  = document.getElementById('fix-inst-' + n);
-            return { from: from, to: to, instrument: sel && sel.value !== '' ? parseInt(sel.value, 10) : null };
+            return {
+                ok: spec.ok,
+                error: spec.error || '',
+                segments: spec.segments,
+                instrument: sel && sel.value !== '' ? parseInt(sel.value, 10) : null
+            };
         }
 
         var idxOnce = btn.id.replace('accept-row-', '');
@@ -867,51 +996,12 @@
         btn.addEventListener('click', function () {
             var idx = btn.id.replace('accept-row-', '');
             var fix = readFix(idx);
-            if (isNaN(fix.from) || isNaN(fix.to) || fix.from > fix.to) {
-                setStatus(idx, 'Zakres „od–do” jest niedopuszczalny — sprawdź numery stron.', true);
+            if (!fix.ok) { setStatus(idx, fix.error, true); return; }
+            if (fix.segments.length === 1) {
+                deliverAccept(btn, rowEl, idx, fix.segments[0][0], fix.segments[0][1], fix.instrument, null);
                 return;
             }
-            if (pageCount && (fix.from < 1 || fix.to > pageCount)) {
-                setStatus(idx, 'Strony muszą mieścić się w zakresie 1–' + pageCount + '. Serwer również to zweryfikuje.', true);
-                return;
-            }
-            var row = {
-                role: btn.getAttribute('data-role'),
-                aiPageFrom: parseInt(btn.getAttribute('data-ai-from'), 10),
-                aiPageTo:   parseInt(btn.getAttribute('data-ai-to'), 10),
-                pageFrom: fix.from,
-                pageTo: fix.to,
-                instrumentId: fix.instrument
-            };
-            btn.disabled = true;
-            sendRows([row], function (payload, err) {
-                if (err) { btn.disabled = false; setStatus(idx, 'Nie przyjęto — ' + (err.message || ''), true); return; }
-                var created = payload && (payload.created != null ? payload.created : 0);
-                if (created === 0) { setStatus(idx, 'Pominięto: taki part już istnieje w utworze.', true); btn.disabled = false; return; }
-                markAccepted(rowEl, payload && payload.correctedRows > 0 ? 'Przyjęto (z korektą)' : 'Przyjęto');
-                setStatus(idx, '', false);
-                var clearedNoteRow = (payload && payload.exclusionsCleared && payload.exclusionsCleared.length)
-                    ? ' Znaczenie „nie używam” na tych stronach zdjęte.' : '';
-                toast('Głos „' + row.role + '” przyjęty.' + clearedNoteRow, 'success');
-                /* Korekta nadpisała istniejącą partię — usuwamy jej STARY zakres z pokrycia;
-                   odsłonięte strony (np. s. 14 po 1–13) stają się lukami do oznaczenia. */
-                if (payload && payload.superseded) {
-                    for (var sp = 0; sp < payload.superseded.length; sp++) {
-                        var sf = payload.superseded[sp].pageFrom;
-                        var stp = payload.superseded[sp].pageTo;
-                        for (var pr = partRanges.length - 1; pr >= 0; pr--) {
-                            if (partRanges[pr].from === sf && partRanges[pr].to === stp) { partRanges.splice(pr, 1); break; }
-                        }
-                    }
-                }
-                sessionAccepted.push({ from: fix.from, to: fix.to });
-                applyClearLocal(fix.from, fix.to); /* przyjęcie zmywa znaczenie po stronie serwera — odbłask lokalny */
-                refreshGapsAndNav();
-                /* Po przyjęciu skróconego zakresu „Następny" wskazuje odsłoniętą lukę (np. s. 14 po 1–13). */
-                applyPendingFromExposed(exposedPagesForRow(btn, fix.from, fix.to), fix.from, fix.to);
-                var next = firstPendingIdx(activeIdx + 1);
-                showCard(next >= 0 ? next : activeIdx);
-            });
+            acceptRangeList(idx, fix); /* lista po przecinku = osobne przyjęcia (decyzja 2026-12-28) */
         });
     });
 
