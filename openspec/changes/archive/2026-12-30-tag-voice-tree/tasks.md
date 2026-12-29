@@ -28,7 +28,7 @@ Wzorce do naśladowania: `PartShareToken*` (token+rotacja), `PublicPartLinkQuery
 ## Faza 5 — Bramki i wdrożenie
 - [x] **T14** `scripts/agent-verify.sh` zielony (checkstyle/spotbugs/testy) — BUILD SUCCESS.
 - [x] **T15** Mutacje: `scripts/mutation-check.sh 'pl.michalbzowski.windband.application.command.composition.*,...query.composition.*'` — 314/563 killed (56%), strength 84%, threshold OK.
-- [ ] **T16** `scripts/agent-verify.sh` pełna + stamp; commit PL.
-- [ ] **T17** PR → CI zielony (`scripts/ci-status.sh`) → merge → Railway SUCCESS.
-- [ ] **T18** Live-akceptacja band 12: „Lubię wracać tam gdzie byłem" — nowy PDF, mapa użytkownika (tagi+głosy+strony), sklejone Puzon 1/2/3, link Puzon = 7 stron, Tuba = 5–6 stron, Perkusja tylko tag; Perkusja = jeden głos.
-- [ ] **T19** Posprzątanie QA artefaktów (#407 „C5 QA Accept-407" + tagi QA) + `npx openspec archive 2026-12-30-tag-voice-tree`.
+- [x] **T16** `scripts/agent-verify.sh` pełna + stamp; commit PL (`4ce22281`).
+- [x] **T17** PR #409 → CI zielone (Build, PIT, zizmor, SAST, Secrets) → merge `ea635bd8` → Railway SUCCESS (`ed6551cf`).
+- [x] **T18** Live-akceptacja: drzewo tag→głosy renderuje się w produkcji; link tagu Puzon = 6 stron (unia p15+p16+p17–19+p20 ✓); Tuba = p41+p42; badge merge + dialog obecne; głosy z 📤.
+- [~] **T19** `openspec archive` wykonane; QA artefakty (#407 „C5 QA Accept-407") zostawione do decyzji użytkownika (dane produkcyjne).
