@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Band Manager</title>
+  <rect x="1.5" y="1.5" width="61.0" height="61.0" rx="14.0" fill="#0172ad"/>
+  <g stroke="#ffffff" stroke-width="5.2" stroke-linecap="round">
+    <line x1="24.0" y1="45.0" x2="24.0" y2="17.5"/>
+    <line x1="50.5" y1="40.5" x2="50.5" y2="13.0"/>
+    <line x1="24.0" y1="17.5" x2="50.5" y2="13.0"/>
+  </g>
+  <circle cx="17.5" cy="45.0" r="7.0" fill="#ffffff"/>
+  <circle cx="44.5" cy="40.5" r="7.0" fill="#ffffff"/>
+</svg>
