@@ -60,4 +60,60 @@ public class PdfPageExtractor {
             return null;
         }
     }
+
+    /**
+     * Multi-range variant (drzewo tag → głosy): assembles ONE document from several disjoint
+     * page ranges of the same source — e.g. tag Puzon = voice „Solo" s. 35 + voice „Puzon 1"
+     * s. 15–16. Ranges are normalised, duplicates merged and pages copied in ascending
+     * source order, so the served PDF reads top-to-bottom like the score.
+     *
+     * @param pdfBytes whole source PDF
+     * @param ranges   1-based inclusive {@code [from, to]} pairs (order irrelevant)
+     * @return a standalone PDF of exactly the union of pages, or {@code null} when the input
+     *         is null/empty, any range is invalid (0-based / inverted / null entry), or any
+     *         page falls outside the document — fail closed like the two-arg contract.
+     */
+    public byte[] extractPages(byte[] pdfBytes, java.util.List<int[]> ranges) {
+        if (pdfBytes == null || pdfBytes.length == 0 || ranges == null || ranges.isEmpty()) {
+            return null;
+        }
+        // Union of the requested 1-based pages; any malformed entry ⇒ fail closed.
+        java.util.TreeSet<Integer> pages = new java.util.TreeSet<>();
+        for (int[] range : ranges) {
+            if (range == null || range.length != 2 || range[0] < 1 || range[1] < range[0]) {
+                return null;
+            }
+            for (int p = range[0]; p <= range[1]; p++) {
+                pages.add(p);
+            }
+        }
+        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            int total = doc.getNumberOfPages();
+            if (total <= 0 || pages.last() > total) {
+                return null;   // union does not fit the actual document — caller fails closed
+            }
+            PDDocument out = new PDDocument();
+            try {
+                for (Integer page : pages) {
+                    out.importPage(doc.getPage(page - 1));   // importPage keeps fonts/resources
+                }
+                ByteArrayOutputStream mem = new ByteArrayOutputStream();
+                out.save(mem);
+                int expected = pages.size();
+                if (mem.size() <= 0 || out.getNumberOfPages() != expected) {
+                    return null;   // sanity: never serve a document whose size disagrees
+                }
+                return mem.toByteArray();
+            } finally {
+                try {
+                    out.close();
+                } catch (IOException ignored) {
+                    // best-effort close of a document we just failed to serialise
+                }
+            }
+        } catch (IOException | RuntimeException ex) {
+            // Same defensive contract as the two-arg overload: PDFBox rejects ⇒ null, never a throw.
+            return null;
+        }
+    }
 }

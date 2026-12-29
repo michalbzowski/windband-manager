@@ -225,8 +225,8 @@ public class CompositionInstrument {
 
     /**
      * Marks this part as verified by the named user at the given moment. Idempotent: once
-     * {@code verifiedBy}/{@code verifiedAt} are set, further calls leave them untouched so
-     * the first-writer's audit pair is the canonical record (re-verification cannot hijack it).
+     * {@code verifiedBy}/{@code verifiedAt} are set, further calls leave them untouched so the
+     * first-writer's audit pair is the canonical record (re-verification cannot hijack it).
      */
     public void verify(String userIdentifier, Instant at) {
         if (userIdentifier == null || userIdentifier.isBlank()) throw new IllegalArgumentException("userIdentifier required");
@@ -234,6 +234,17 @@ public class CompositionInstrument {
         if (this.verifiedBy != null) return; // freeze the audit pair
         this.verifiedBy = userIdentifier.trim();
         this.verifiedAt = at;
+    }
+
+    /**
+     * Drzewo tag → głosy — an explicit librarian MERGE of two key-variant voices into this row
+     * (e.g. „Puzon 1 (Kl. Wiol)" + „Puzon 1" → one „Puzon 1"). The merged voice is by definition
+     * partly manual, partly AI-derived → {@link PartSource#HYBRID}, and the audit pair is frozen
+     * to the merging actor (the merge itself is the human verification of the new shape).
+     */
+    public void markMerged(String actor, Instant at) {
+        this.source = PartSource.HYBRID;
+        verify(actor, at);
     }
 
     /**

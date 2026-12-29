@@ -59,6 +59,14 @@ public class GlobalExceptionHandler {
                 .body(errorBody(ex.getMessage()));
     }
 
+    /** Drzewo tag → głosy — the public TAG link: unknown / garbage / rotated token → uniform 404. */
+    @ExceptionHandler(pl.michalbzowski.windband.application.query.composition.PublicTagLinkQueryService.TokenNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleTagTokenNotFound(
+            pl.michalbzowski.windband.application.query.composition.PublicTagLinkQueryService.TokenNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(errorBody(ex.getMessage()));
+    }
+
     /**
      * v1 inventory integration contract: requesting user has no membership in the
      * target band → 403 (uniform body, no band existence leak).
