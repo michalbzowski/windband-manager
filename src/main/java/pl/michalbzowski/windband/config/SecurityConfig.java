@@ -157,6 +157,7 @@ public class SecurityConfig {
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",
+                                "/img/**",
                                 "/webjars/**",
                                 "/favicon.ico",
                                 "/error",

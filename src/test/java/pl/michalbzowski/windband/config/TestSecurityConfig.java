@@ -86,6 +86,7 @@ public class TestSecurityConfig {
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",
+                                "/img/**",
                                 "/webjars/**",
                                 "/favicon.ico",
                                 "/error",
