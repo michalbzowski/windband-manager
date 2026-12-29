@@ -181,7 +181,7 @@ WHERE date >= CAST($P{date_from} AS DATE)::TIMESTAMP
 		<band height="470" splitType="Stretch">
 			<element kind="textField" uuid="79e70b75-b670-4364-908b-396decb476e9" x="0" y="0" width="555" height="150" fontName="DejaVu Sans" fontSize="12.0">
 				<paragraph lineSpacing="1_1_2"/>
-				<expression><![CDATA["Zakres sprawozdawczy: od  " + new SimpleDateFormat("yyyy-MM-dd").format($P{date_from}) + " do " +  new SimpleDateFormat("yyyy-MM-dd").format($P{date_to}) 
+				<expression><![CDATA["Zakres sprawozdawczy: od  " + new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", new java.util.Locale("pl")).format($P{date_from}) + " do " +  new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", new java.util.Locale("pl")).format($P{date_to}) 
 + "\n\n\nNazwa zespołu " + $P{band_name}
 + "\nInstruktor: " +  $P{instructor_name}
 + "\nLiczba osób w zespole: " + $F{members_active}
@@ -223,7 +223,7 @@ WHERE date >= CAST($P{date_from} AS DATE)::TIMESTAMP
 						<columnFooter height="30" rowSpan="1" style="Table_CH"/>
 						<detailCell height="30" style="Table_TD">
 							<element kind="textField" uuid="810ea809-517c-4a38-b222-ad3489b87ba3" x="0" y="0" width="80" height="30" hTextAlign="Center" vTextAlign="Middle">
-								<expression><![CDATA[new SimpleDateFormat("yyyy-MM-dd").format($F{date})]]></expression>
+								<expression><![CDATA[new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", new java.util.Locale("pl")).format($F{date})]]></expression>
 							</element>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column2"/>

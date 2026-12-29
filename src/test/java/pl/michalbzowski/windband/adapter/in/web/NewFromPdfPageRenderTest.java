@@ -50,6 +50,21 @@ class NewFromPdfPageRenderTest {
                 .doesNotContain("compositions/newFromPdf");
     }
 
+    @Test
+    void newFromPdfPage_verifyAiLink_presentWhenFlagOn() throws Exception {
+        MockHttpSession session = loginAsBandMember();
+
+        MvcResult result = mvc.perform(get("/bands/1/compositions/new-from-pdf").session(session))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString();
+
+        assertThat(html)
+                .as("panel review ma link do raportu spójności AI (nowy utwór z PDF)")
+                .contains("id=\"nfp-verify-link\"")
+                .contains("Sprawdź głosy na stronach nut");
+    }
+
     // === Regression: CSRF na stan-changing POST-ach (flow „nowy utwór z PDF") ===
     // JS strony wysyłał wcześniej POST-y BEZ tokena; Spring Security je odrzucał, a w
     // przeglądarce trafiał HTML błędu zamiast JSON ("Unexpected token '<'").

@@ -44,9 +44,11 @@ class AddPartEndpointTest {
         var analysis = mock(ScoreAnalysisQueryService.class);
         var instruments = mock(InstrumentQueryService.class);
         var booklets = mock(pl.michalbzowski.windband.application.query.booklet.BookletQueryService.class);
-        // The production constructor takes: (queryService, commandService, scoreFiles, analysis, instruments, booklets).
+        var tree = mock(pl.michalbzowski.windband.application.query.composition.CompositionTreeQueryService.class);
+        var merge = mock(pl.michalbzowski.windband.application.command.composition.VoiceMergeCommandService.class);
+        // The production constructor takes: (queryService, commandService, scoreFiles, analysis, instruments, booklets, tree, merge).
         controller = new CompositionPageController(queryService, commandService,
-                scoreFiles, analysis, instruments, booklets);
+                scoreFiles, analysis, instruments, booklets, tree, merge);
 
         band1User = new WindbandOidcUser(
                 mock(OidcUser.class), 100L, "user1", "u1@example.com",

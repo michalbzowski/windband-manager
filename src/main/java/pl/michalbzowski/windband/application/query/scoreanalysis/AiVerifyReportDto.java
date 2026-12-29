@@ -105,7 +105,34 @@ public record AiVerifyReportDto(
             Long instrumentIdOrNull,
             String instrumentNameOrNull,
             List<String> memberNames,
-            List<ProposalConsistency.Issue> issues) {
+            List<ProposalConsistency.Issue> issues, AcceptedPart acceptedPart) {
+
+        /** The voice has already been accepted — a matching part exists in the work. */
+        public boolean accepted() {
+            return acceptedPart != null;
+        }
+
+        /**
+         * Chip label for an accepted voice (session reopened): final range, and the chosen
+         * instrument when the user mapped it themselves. Empty when not accepted.
+         */
+        public String acceptedLabel() {
+            if (acceptedPart == null) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder("Przyjęte");
+            boolean corrected = acceptedPart.from() != pageFrom || acceptedPart.to() != pageTo;
+            sb.append(corrected ? " — korygowano zakres" : "");
+            if (acceptedPart.from() == acceptedPart.to()) {
+                sb.append(" na s. ").append(acceptedPart.from());
+            } else {
+                sb.append(" na s. ").append(acceptedPart.from()).append("–").append(acceptedPart.to());
+            }
+            if (acceptedPart.instrumentName() != null) {
+                sb.append(" (\u201E").append(acceptedPart.instrumentName()).append("\u201D)");
+            }
+            return sb.toString();
+        }
 
         /** First and last page of the range — the two pages the preview thumbnails show. */
         public int firstPage() {
@@ -126,6 +153,12 @@ public record AiVerifyReportDto(
         }
     }
 
+    /**
+     * Part already accepted in the work and corresponding to an AI row (session reopened):
+     * the final page range + the user's chosen instrument, not just the AI suggestion.
+     */
+    public record AcceptedPart(int from, int to, Long instrumentId, String instrumentName) {}
+
     public int rowCount() {
         return rows.size();
     }
@@ -138,5 +171,19 @@ public record AiVerifyReportDto(
     /** Gap-coverage baseline: pages already owned by stored parts (empty when unknown). */
     public List<PageRange> partRanges() {
         return existingPartRanges == null ? List.of() : existingPartRanges;
+    }
+
+    /**
+     * How many of the report's voices are already accepted — the footer counter starts
+     * from this number on session reopen (not "0 z N").
+     */
+    public int acceptedCount() {
+        int n = 0;
+        for (AiVerifyRow row : rows) {
+            if (row.acceptedPart != null) {
+                n++;
+            }
+        }
+        return n;
     }
 }

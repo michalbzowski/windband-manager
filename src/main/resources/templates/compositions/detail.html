@@ -56,6 +56,34 @@
         </div>
     </dialog>
 </section>
+
+<!-- Drzewo tag → głosy (K6) — jawne scalenie wariantów klucza tego samego głosu. -->
+<section id="merge-voices-modal-section" style="width: 100%; margin-top: 0; margin-bottom: 1.5rem;">
+    <dialog id="merge-voices-dialog" class="app-modal">
+        <div class="app-modal-content">
+            <header class="app-modal-header">
+                <div class="app-modal-header-text">
+                    <h3>🔗 Scal warianty klucza</h3>
+                    <p class="muted" style="font-size: 0.9em;" id="merge-desc">Dwa głosy o tej samej nazwie (różny klucz) zostaną połączone w jeden ciągły zakres stron.</p>
+                </div>
+                <button type="button" class="app-modal-close" aria-label="Zamknij" data-close>×</button>
+            </header>
+            <div class="app-modal-body">
+                <label for="merge-target-role">Nazwa scalonego głosu:</label>
+                <input type="text" id="merge-target-role" class="form-input" style="width: 100%; margin-top: 4px;" />
+                <p class="muted" style="font-size: 0.8em; margin: 4px 0 0;">
+                    Po scaleniu oba dotychczasowe linki udostępniania tego głosu przestaną działać —
+                    nowy link wygenerujesz przy pierwszym udostępnieniu.
+                </p>
+                <div id="merge-error-el" class="text-danger hidden mt-2" role="alert"></div>
+                <div class="modal-actions" style="justify-content: flex-end; padding: 0.75rem 1rem; margin-top: 1.5rem;">
+                    <button type="button" class="secondary" id="merge-cancel-btn">Anuluj</button>
+                    <button type="button" class="primary" id="merge-confirm-btn">🔗 Scal głosy</button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+</section>
             
             <!-- ============================================================
                  ARTICLE 1: Composition Header + Meta + Actions
@@ -175,8 +203,8 @@
                             <span class="file-meta">
                                 <span th:text="${T(pl.michalbzowski.windband.util.ByteSizeFormatter).human(f.sizeBytes)}">1.4 MB</span>
                                 <span th:if="${f.pageCount != null}" class="meta-pages"> · <span th:text="${f.pageCount}"></span> stron</span>
-                                <span th:if="${f.createdAt != null}" class="meta-date"> · <span th:text="${#temporals.format(f.createdAt, 'dd.MM.yyyy')}"></span></span>
-                                <span th:if="${f.replacedAt != null}" class="meta-replaced"> · wymieniono <span th:text="${#temporals.format(f.replacedAt, 'dd.MM.yyyy')}"></span></span>
+                                <span th:if="${f.createdAt != null}" class="meta-date"> · <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(f.createdAt)}"></span></span>
+                                <span th:if="${f.replacedAt != null}" class="meta-replaced"> · wymieniono <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(f.replacedAt)}"></span></span>
                             </span>
 
                             <span class="file-actions" role="toolbar" aria-label="Akcje pliku">
@@ -255,22 +283,95 @@
             <span id="verify-parts-error" th:if="${verifyPartsError}" role="alert" style="color:#b3261e;">⚠️ <span th:text="${verifyPartsError}"></span></span>
         </div>
 
+        <!-- Drzewo tag → głosy (K1/K3/K6): głosy pogrupowane pod TAGIEM, tagi w zdefiniowanej
+             kolejności zespołu (sort_priority), głosy w tagu po numerze strony.
+             K3: tag jednogłosowy (np. Perkusja) — udostępnianie TYLKO na nagłówku tagu;
+                 głos w tagu wielogłosowym ma własny przycisk 📤. -->
+        <style>
+            /* Drzewo tag → głosy — nagłówek tagu wyróżniony, głosy lekko wcięte. */
+            #existing-parts tr.tag-row td { background: rgba(0, 0, 0, 0.045); font-weight: 600; }
+            #existing-parts tr.tag-row .tag-cell strong { font-size: 1.02em; }
+            #existing-parts tr.voice-row .voice-cell { padding-left: 2rem; color: var(--pico-color, #333); }
+            #existing-parts .verified-tick { color: #1b7f3c; margin-left: 0.4rem; font-weight: 700; }
+            #existing-parts .merge-candidate { margin-left: 0.4rem; cursor: help; }
+            #existing-parts .merge-badge {
+                display: inline-block; margin-left: 0.6rem; padding: 0.1rem 0.55rem;
+                border-radius: 999px; font-size: 0.78em; font-weight: 600;
+                background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; cursor: help;
+            }
+            #existing-parts tr.merge-row td { padding-top: 0.25rem; padding-bottom: 0.75rem; }
+        </style>
         <table id="existing-parts" class="data-table">
-            <thead><tr><th>Instrument</th><th>Rola</th><th>Plik nut</th><th>Strony</th><th>Akcje</th></tr></thead>
+            <thead><tr><th>Tag / Głos</th><th>Plik nut</th><th>Strony</th><th>Akcje</th></tr></thead>
             <tbody>
-                <tr th:if="${parts == null or parts.size() == 0}" class="empty-row"><td colspan="5">Brak oznaczonych głosów — dodaj powyżej.</td></tr>
-                <tr th:each="p : ${parts}"
-                    th:attr="data-part-id=${p.id}, data-instrument-name=${p.instrumentName != null ? p.instrumentName : ''}, data-role=${p.instrumentRole != null and !#strings.isEmpty(p.instrumentRole) ? p.instrumentRole : '—'}, data-page-from=${p.pageFrom}, data-page-to=${p.pageTo}, data-instrument-id=${p.instrumentId}, data-score-file-id=${p.scoreFileId}">
-                    <td th:text="${p.instrumentName != null ? p.instrumentName : ''}">Instrument</td>
-                    <td th:text="${p.instrumentRole != null and !#strings.isEmpty(p.instrumentRole) ? p.instrumentRole : '—'}">Rola</td>
-                    <td><span th:if="${p.scoreFileName}"><span th:text="${p.scoreFileName}" class="text-secondary">Polonez (głosy).pdf</span></span><span th:unless="${p.scoreFileName}" class="text-muted">(dowolny plik)</span></td>
-                    <td th:text="${p.pageRange()}">1–5</td>
-                    <!-- Issue #241: "Edytuj" reopens the "Dodaj głos" modal prefilled with this row. -->
-                    <td><button type="button" class="secondary part-edit-btn"
-                            title="Edytuj ten głos (instrument, rola, strony)">✏️ Edytuj</button>
-                        <button type="button" class="secondary part-share-btn"
-                            title="Udostępnij ten głos (link do PDF-a + opcjonalnie e-mail do wielu odbiorców)">📤 Udostępnij</button></td>
+                <tr th:if="${tree.tags().isEmpty() and tree.unassigned().isEmpty()}" class="empty-row">
+                    <td colspan="4">Brak oznaczonych głosów — dodaj powyżej.</td>
                 </tr>
+
+                <th:block th:each="tag : ${tree.tags()}">
+                    <!-- Nagłówek tagu: nazwa + licznik głosów + (opcjonalnie) sugestia scalenia -->
+                    <tr class="tag-row"
+                        th:attr="data-tag-id=${tag.instrumentId}, data-tag-name=${tag.name}">
+                        <td class="tag-cell">
+                            <strong th:text="${tag.name}">Tag</strong>
+                            <span th:if="${tag.mergeSuggested}" class="merge-badge"
+                                  title="Wykryto warianty klucza tego samego głosu (np. „Puzon 1 (Kl. Wiol)” i „Puzon 1”) — możesz je połączyć w jeden głos.">⚠️ warianty klucza</span>
+                        </td>
+                        <td></td>
+                        <td class="text-secondary" th:text="'głosy: ' + ${#lists.size(tag.voices())}">2</td>
+                        <td><button type="button" class="secondary tag-share-btn"
+                                    title="Udostępnij cały tag — jeden PDF ze stronami wszystkich głosów w tym tagu">📤 Udostępnij tag</button></td>
+                    </tr>
+
+                    <!-- Głosy w tagu (kolejność: numer strony) -->
+                    <tr th:each="v : ${tag.voices()}" class="voice-row"
+                        th:attr="data-part-id=${v.partId}, data-instrument-name=${tag.name}, data-role=${v.role != null and !#strings.isEmpty(v.role) ? v.role : '—'}, data-page-from=${v.pageFrom}, data-page-to=${v.pageTo}, data-instrument-id=${v.instrumentId}, data-score-file-id=${v.scoreFileId}">
+                        <td class="voice-cell">
+                            <span th:text="${v.role != null and !#strings.isEmpty(v.role) ? v.role : '—'}">Głos</span>
+                            <span th:if="${v.verified}" class="verified-tick" title="Zweryfikowany">✓</span>
+                            <span th:if="${v.mergeCandidate}" class="merge-candidate"
+                                  title="Ten głos ma wariant klucza w tym tagu — użyj „Scal głosy”, aby połączyć je w jeden.">🔗</span>
+                        </td>
+                        <td><span th:if="${v.scoreFileName}"><span th:text="${v.scoreFileName}" class="text-secondary">Polonez (głosy).pdf</span></span><span th:if="${v.scoreFileName == null}" class="text-muted">(dowolny plik)</span></td>
+                        <td th:text="'s. ' + ${v.pageFrom} + '–' + ${v.pageTo}">1–5</td>
+                        <td>
+                            <button type="button" class="secondary part-edit-btn"
+                                    title="Edytuj ten głos (instrument, rola, strony)">✏️ Edytuj</button>
+                            <!-- K3: w tagu jednogłosowym udostępnianie żyje tylko na nagłówku tagu -->
+                            <button th:if="${!tag.singleVoice}" type="button" class="secondary part-share-btn"
+                                    title="Udostępnij ten głos (link do PDF-a + opcjonalnie e-mail do wielu odbiorców)">📤 Udostępnij</button>
+                        </td>
+                    </tr>
+
+                    <!-- Akcja scalenia wariantów klucza (K6) — tylko gdy sugestia jest -->
+                    <tr th:if="${tag.mergeSuggested}" class="merge-row">
+                        <td colspan="4" class="merge-cell">
+                            <button type="button" class="secondary merge-voices-btn"
+                                    th:attr="data-tag-id=${tag.instrumentId}, data-tag-name=${tag.name}"
+                                    title="Połącz warianty klucza tego samego głosu w jeden ciągły zakres stron">🔗 Scal głosy…</button>
+                        </td>
+                    </tr>
+                </th:block>
+
+                <!-- Głosy bez znanego tagu (obronne — nadal udostępnialne na poziomie głosu) -->
+                <th:block th:if="${!tree.unassigned().isEmpty()}">
+                    <tr class="tag-row"><td colspan="4" class="tag-cell"><strong>Nieprzypisane</strong></td></tr>
+                    <tr th:each="v : ${tree.unassigned()}" class="voice-row"
+                        th:attr="data-part-id=${v.partId}, data-instrument-name='', data-role=${v.role != null and !#strings.isEmpty(v.role) ? v.role : '—'}, data-page-from=${v.pageFrom}, data-page-to=${v.pageTo}, data-instrument-id=${v.instrumentId}, data-score-file-id=${v.scoreFileId}">
+                        <td class="voice-cell">
+                            <span th:text="${v.role != null and !#strings.isEmpty(v.role) ? v.role : '—'}">Głos</span>
+                            <span th:if="${v.verified}" class="verified-tick" title="Zweryfikowany">✓</span>
+                        </td>
+                        <td><span th:if="${v.scoreFileName}"><span th:text="${v.scoreFileName}" class="text-secondary">Polonez (głosy).pdf</span></span><span th:if="${v.scoreFileName == null}" class="text-muted">(dowolny plik)</span></td>
+                        <td th:text="'s. ' + ${v.pageFrom} + '–' + ${v.pageTo}">1–5</td>
+                        <td>
+                            <button type="button" class="secondary part-edit-btn"
+                                    title="Edytuj ten głos (instrument, rola, strony)">✏️ Edytuj</button>
+                            <button type="button" class="secondary part-share-btn"
+                                    title="Udostępnij ten głos (link do PDF-a + opcjonalnie e-mail do wielu odbiorców)">📤 Udostępnij</button>
+                        </td>
+                    </tr>
+                </th:block>
             </tbody>
         </table>
 
@@ -438,6 +539,8 @@
                 <div id="ai-accept-error" class="danger hidden mt-2" role="alert"></div>
                 <div id="ai-accept-result" class="mt-2 hidden" role="status" aria-live="polite"></div>
                 <div class="modal-actions" style="margin-top: 1rem;">
+                    <a th:if="${aiVerifyReportEnabled}" class="secondary ai-verify-link"
+                       th:href="@{/bands/{bandId}/compositions/{id}/verify-ai(bandId=${bandId}, id=${composition.id})}">🔍 Sprawdź głosy na stronach nut (podgląd stron PDF)</a>
                     <button type="button" class="primary" id="ai-accept-btn">✔ Akceptuj zaznaczone</button>
                 </div>
             </section>
@@ -1588,20 +1691,44 @@
   var rotateBtn  = document.getElementById('rotate-share-link-btn');
 
   var currentPartId = null;
+  // Drzewo tag → głosy — the modal is shared by BOTH levels: 'part' (voice) and 'tag'.
+  var currentMode = 'part';
+  var currentTagId = null;
+
+  function csrfHeader() {
+    // CookieCsrfTokenRepository (XSRF-TOKEN, non-HttpOnly) → X-XSRF-TOKEN header on POSTs.
+    try {
+      if (typeof window.getCookie === 'function') {
+        var t = window.getCookie('XSRF-TOKEN');
+        if (t) return { 'X-XSRF-TOKEN': t };
+      }
+    } catch (_) { /* fall through */ }
+    return {};
+  }
 
   function setShareLink(token) {
-    var url = window.location.origin + '/public/parts/' + token;
+    var prefix = currentMode === 'tag' ? '/public/tags/' : '/public/parts/';
+    var url = window.location.origin + prefix + token;
     linkInput.value = url;
     openLnk.href    = url;
   }
 
-  function fetchTokenAndShow(partId, rotate) {
+  function fetchTokenAndShow(rotate) {
     // US-7.11 — the link must be the PUBLIC token URL, never an enumerable
     // /bands/{id}/compositions/{id}/parts/{id} path.
-    var base = '/bands/' + bandId + '/compositions/' + compId + '/parts/' + partId + '/token';
-    var opts = rotate
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' } }
-      : { method: 'GET' };
+    var base, opts;
+    if (currentMode === 'tag') {
+      base = '/bands/' + bandId + '/compositions/' + compId + '/tags/' + currentTagId + '/token';
+    } else {
+      base = '/bands/' + bandId + '/compositions/' + compId + '/parts/' + currentPartId + '/token';
+    }
+    if (rotate) {
+      var h = csrfHeader();
+      h['Content-Type'] = 'application/json';
+      opts = { method: 'POST', headers: h };
+    } else {
+      opts = { method: 'GET' };
+    }
     errEl.textContent = ''; errEl.classList.add('hidden');
     fetch(base, opts)
       .then(function (resp) {
@@ -1624,7 +1751,9 @@
   }
 
   function openFor(row) {
+    currentMode = 'part';
     currentPartId = row.getAttribute('data-part-id');
+    currentTagId = null;
     if (!currentPartId) return;
     resEl.textContent = ''; resEl.classList.add('hidden');
     errEl.textContent = ''; errEl.classList.add('hidden');
@@ -1640,7 +1769,32 @@
     voiceLabel.textContent = '[' + instr + ' · ' + role + ']';
     pagesEl.textContent    = 'strony ' + pf + '–' + pt;
 
-    fetchTokenAndShow(currentPartId, false);
+    fetchTokenAndShow(false);
+
+    if (typeof modal.showModal === 'function') { modal.showModal(); } else { modal.setAttribute('open',''); }
+  }
+
+  // Drzewo tag → głosy — TAG level: one PDF with the union of all voice pages under the tag.
+  function openForTag(tagRow) {
+    currentMode = 'tag';
+    currentTagId = tagRow.getAttribute('data-tag-id');
+    currentPartId = null;
+    if (!currentTagId) return;
+    resEl.textContent = ''; resEl.classList.add('hidden');
+    errEl.textContent = ''; errEl.classList.add('hidden');
+    linkInput.value = '';
+    openLnk.href    = '#';
+
+    var name = tagRow.getAttribute('data-tag-name') || '—';
+    voiceLabel.textContent = '[TAG · ' + name + ']';
+    pagesEl.textContent    = 'wszystkie głosy w tym tagu';
+
+    // E-mail section is voice-level only — hide it for the tag share.
+    var emailWrap = recIp.closest('div');
+    if (emailWrap) emailWrap.style.display = 'none';
+    sendBtn.disabled = true;
+
+    fetchTokenAndShow(false);
 
     if (typeof modal.showModal === 'function') { modal.showModal(); } else { modal.setAttribute('open',''); }
   }
@@ -1648,6 +1802,8 @@
   function closeSelf() {
     if (typeof modal.close === 'function') { modal.close(); } else { modal.removeAttribute('open'); }
     sendBtn.disabled = false;
+    var emailWrap = recIp.closest('div');
+    if (emailWrap) emailWrap.style.display = '';
   }
 
   // Delegated: the #parts-panel (incl. its rows) is REPLACED after every save —
@@ -1660,6 +1816,12 @@
     if (btn && btn.closest('#parts-panel')) {
       var row = btn.closest('tr');
       if (row) openFor(row);
+      return;
+    }
+    var tagBtn = target.closest('.tag-share-btn');
+    if (tagBtn && tagBtn.closest('#parts-panel')) {
+      var tagRow = tagBtn.closest('tr');
+      if (tagRow) openForTag(tagRow);
     }
   });
 
@@ -1667,8 +1829,9 @@
 
   if (rotateBtn) {
     rotateBtn.addEventListener('click', function () {
-      if (!currentPartId) return;
-      fetchTokenAndShow(currentPartId, true);
+      if (currentMode === 'part' && !currentPartId) return;
+      if (currentMode === 'tag' && !currentTagId) return;
+      fetchTokenAndShow(true);
     });
   }
   modal.addEventListener('cancel', function () { closeSelf(); });
@@ -1734,6 +1897,131 @@
 
   modal.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') { ev.preventDefault(); closeSelf(); }
+  });
+})();
+</script>
+
+<script th:inline="javascript">
+// Drzewo tag → głosy (K6) — jawne scalenie wariantów klucza tego samego głosu.
+(function () {
+  'use strict';
+  var bandId = /*[[${bandId}]]*/ 0;
+  var compId = /*[[${composition.id}]]*/ 0;
+
+  var dlg     = document.getElementById('merge-voices-dialog');
+  if (!dlg) return;
+  var descEl  = document.getElementById('merge-desc');
+  var roleEl  = document.getElementById('merge-target-role');
+  var errEl   = document.getElementById('merge-error-el');
+  var cancelB = document.getElementById('merge-cancel-btn');
+  var confirmB= document.getElementById('merge-confirm-btn');
+
+  var partAId = null;
+  var partBId = null;
+
+  function closeSelf() {
+    if (typeof dlg.close === 'function') { dlg.close(); } else { dlg.removeAttribute('open'); }
+  }
+
+  // Delegated (the table is re-rendered after saves): find the tag group of the clicked
+  // button, then collect its merge-candidate voice rows (max. first pair — repeat to merge more).
+  document.addEventListener('click', function (ev) {
+    var target = ev.target;
+    if (!target || typeof target.closest !== 'function') return;
+    var btn = target.closest('.merge-voices-btn');
+    if (!btn || !btn.closest('#parts-panel')) return;
+
+    var row = btn.closest('tr');
+    var tagRow = row.previousElementSibling;
+    while (tagRow && !tagRow.classList.contains('tag-row')) {
+      tagRow = tagRow.previousElementSibling;
+    }
+    if (!tagRow) return;
+
+    var candidates = [];
+    var sib = tagRow.nextElementSibling;
+    while (sib && sib.classList.contains('voice-row')) {
+      if (sib.querySelector('.merge-candidate') && sib.dataset.partId) {
+        candidates.push({
+          id:   sib.dataset.partId,
+          role: sib.dataset.role || '—',
+          from: sib.dataset.pageFrom || '?',
+          to:   sib.dataset.pageTo || '?'
+        });
+      }
+      sib = sib.nextElementSibling;
+    }
+    if (candidates.length < 2) {
+      errEl.textContent = 'Nie znaleziono dwóch wariantów do scalenia w tym tagu.';
+      errEl.classList.remove('hidden');
+      if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+      return;
+    }
+
+    partAId = candidates[0].id;
+    partBId = candidates[1].id;
+    descEl.textContent = '„' + candidates[0].role + '” (s. ' + candidates[0].from + '–' + candidates[0].to
+        + ')  +  „' + candidates[1].role + '” (s. ' + candidates[1].from + '–' + candidates[1].to
+        + ')  →  jeden głos.';
+    // Default target name: the first candidate with its key suffix stripped.
+    roleEl.value = (candidates[0].role || '').replace(/\s*\([^()]*\)\s*$/, '').trim();
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+    confirmB.disabled = false;
+
+    if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+  });
+
+  cancelB.addEventListener('click', closeSelf);
+  dlg.addEventListener('cancel', function () { closeSelf(); });
+
+  confirmB.addEventListener('click', async function () {
+    var targetRole = (roleEl.value || '').trim();
+    if (!targetRole) {
+      errEl.textContent = 'Podaj nazwę scalonego głosu.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    confirmB.disabled = true;
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+
+    var headers = { 'Content-Type': 'application/json' };
+    try {
+      if (typeof window.getCookie === 'function') {
+        var t = window.getCookie('XSRF-TOKEN');
+        if (t) headers['X-XSRF-TOKEN'] = t;
+      }
+    } catch (_) { /* fall through */ }
+
+    var resp;
+    try {
+      resp = await fetch('/bands/' + bandId + '/compositions/' + compId + '/parts/merge', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ partAId: partAId, partBId: partBId, targetRole: targetRole })
+      });
+    } catch (netErr) {
+      confirmB.disabled = false;
+      errEl.textContent = 'Sieć niedostępna — spróbuj ponownie.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    if (!resp.ok) {
+      var msg = 'HTTP ' + resp.status;
+      try {
+        var j = await resp.json();
+        if (j && (j.error || j.message)) msg = j.error || j.message;
+      } catch (_) { /* keep the status code */ }
+      confirmB.disabled = false;
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    // Success — the server redirects to the detail page; reload so the tree re-renders.
+    window.location.reload();
   });
 })();
 </script>

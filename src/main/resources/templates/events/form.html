@@ -49,33 +49,112 @@
             </select>
         </label>
 
-        <label id="payment-amount-label" style="display:none;">
+        <label id="payment-amount-label" class="payment-amount-label">
             Kwota (PLN)
             <input type="number" name="paymentAmount" id="payment-amount-input" step="0.01" min="0" placeholder="0.00">
         </label>
-
-        <script th:inline="javascript">
+    <script th:inline="javascript">
         function togglePaymentAmount() {
             var select = document.getElementById('payment-type-select');
             var label = document.getElementById('payment-amount-label');
             var input = document.getElementById('payment-amount-input');
             if (select.value === 'PAID_SPLIT' || select.value === 'PAID_TO_TEAM') {
-                label.style.display = '';
+                label.classList.add('is-shown');
                 input.required = true;
             } else {
-                label.style.display = 'none';
+                label.classList.remove('is-shown');
                 input.required = false;
                 input.value = '';
             }
         }
-        </script>
+
+        // Issue #161: start state from the card's query param.
+        // ?paymentType=PAID_* must be reflected on the amount field before the first paint,
+        // otherwise the amount stays hidden despite the paid type (regression after redesign).
+        document.addEventListener('DOMContentLoaded', function () {
+            var s = document.getElementById('payment-type-select');
+            if (s) {
+                var fromQuery = new URLSearchParams(window.location.search).get('paymentType');
+                if (fromQuery && fromQuery !== 'FREE') { s.value = fromQuery; }
+                togglePaymentAmount();
+            }
+        });
+
+        // Guard: prevent duplicate event listeners when form is reloaded via htmx
+        // Nagłówki CSRF (pattern from 65efec3b / PR #328): the XSRF-TOKEN cookie (non-HttpOnly)
+        // as X-XSRF-TOKEN. Without it, CsrfFilter rejects the POST with 403 — and since the body is JSON,
+        // .json() "succeeds" and the page quietly navigates to /events without any message
+        // (production incident from November 2026: adding a free concert disappeared without a trace).
+        function csrfTokenHeaders() {
+            var headers = {'Content-Type': 'application/json'};
+            if (typeof getCookie === 'function') {
+                var token = null;
+                try { token = getCookie('XSRF-TOKEN'); } catch (e) { token = null; }
+                if (token) { headers['X-XSRF-TOKEN'] = decodeURIComponent(token); }
+            }
+            return headers;
+        }
+
+        function handleCreateFormSubmit(event) {
+            event.preventDefault();
+            var form = document.getElementById('event-form');
+            var formData = new FormData(form);
+            var data = {};
+            formData.forEach(function(value, key) { data[key] = value; });
+            var saveAndAddAnother = form.querySelector('button[name="saveAndAddAnother"]') &&
+                                    form.querySelector('button[name="saveAndAddAnother"]') === document.activeElement;
+
+            fetch('/api/events', {
+                method: 'POST',
+                headers: csrfTokenHeaders(),
+                body: JSON.stringify(data)
+            }).then(function(response) {
+                // Non-2xx result = failure: display the reason (text or JSON's error/message).
+                // Before the change: without this check, a CSRF 403 would fall into the "success" branch
+                // (json() would return an error object without id) and the page would quietly navigate to /events.
+                if (!response.ok) {
+                    return response.text().then(function(bodyText) {
+                        var reason = null;
+                        try {
+                            var parsed = JSON.parse(bodyText);
+                            if (parsed && (parsed.error || parsed.message)) {
+                                reason = String(parsed.error || parsed.message);
+                            }
+                        } catch (e) { /* non-JSON body — leave the generic message */ }
+                        Toast.error(reason ? reason + ' [' + response.status + ']'
+                                          : 'Failed to create event (' + response.status + ')');
+                    }).catch(function() {
+                        Toast.error('Failed to create event');
+                    });
+                }
+                return response.json();
+            }).then(function(created) {
+                // The error branch ends with undefined — don't navigate.
+                if (!created || !created.id) { return; }
+                var newEventId = created.id;
+                if (saveAndAddAnother) {
+                    htmx.ajax('GET', '/events/new', {target: '#events-list-container', swap: 'innerHTML transition:true'});
+                } else {
+                    // For the list, a full navigation with ?focus= so that the shared
+                    // initFocusHighlight scrolls to and highlights the new row.
+                    window.location.href = '/events?focus=' + newEventId;
+                }
+            }).catch(function(err) {
+                console.error('Create event error:', err);
+                Toast.error('Failed to create event');
+            });
+            return false;
+        }
+    </script>
+
+        
 
         <label>
             Notatki
             <textarea name="notes" rows="2" placeholder="Dodatkowe informacje..."></textarea>
         </label>
 
-        <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+        <div class="form-actions">
             <button type="submit" class="primary">Dodaj wydarzenie</button>
             <button type="submit" class="secondary" name="saveAndAddAnother" value="true">Zapisz i dodaj kolejny</button>
             <button type="button" class="secondary"
@@ -83,88 +162,7 @@
                     hx-swap="innerHTML transition:true">Anuluj</button>
         </div>
     </form>
-    <script th:inline="javascript">
-        // Show/hide payment amount field based on payment type
-        (function() {
-        var paymentSelect = document.getElementById('payment-type-select');
-        var amountLabel = document.getElementById('payment-amount-label');
-        function toggleAmount() {
-            var isPaid = paymentSelect.value === 'PAID_SPLIT' || paymentSelect.value === 'PAID_TEAM_ACCOUNT';
-            amountLabel.style.display = isPaid ? '' : 'none';
-            if (!isPaid) {
-                document.getElementById('payment-amount-input').value = '';
-            }
-        }
-        paymentSelect.addEventListener('change', toggleAmount);
-        toggleAmount();
-    })();
-
-    // Guard: prevent duplicate event listeners when form is reloaded via htmx
-    // Nagłówek CSRF (wzorzec z 65efec3b / PR #328): cookie XSRF-TOKEN (nie-HttpOnly)
-    // jako X-XSRF-TOKEN. Bez niego CsrfFilter odrzuca POST z 403 — a ciało błędu to
-    // JSON, więc .json() się "udaje" i strona cicho nawiguje do /events bez komunikatu
-    // (rejestracja produkcyjna 2026-11: dodanie koncertu bezpłatnego ginęło bez śladu).
-    function csrfTokenHeaders() {
-        var headers = {'Content-Type': 'application/json'};
-        if (typeof getCookie === 'function') {
-            var token = null;
-            try { token = getCookie('XSRF-TOKEN'); } catch (e) { token = null; }
-            if (token) { headers['X-XSRF-TOKEN'] = decodeURIComponent(token); }
-        }
-        return headers;
-    }
-
-    function handleCreateFormSubmit(event) {
-        event.preventDefault();
-        var form = document.getElementById('event-form');
-        var formData = new FormData(form);
-        var data = {};
-        formData.forEach(function(value, key) { data[key] = value; });
-        var saveAndAddAnother = form.querySelector('button[name="saveAndAddAnother"]') &&
-                                form.querySelector('button[name="saveAndAddAnother"]') === document.activeElement;
-
-        fetch('/api/events', {
-            method: 'POST',
-            headers: csrfTokenHeaders(),
-            body: JSON.stringify(data)
-        }).then(function(response) {
-            // Inaczej niż 2xx = porażka: pokaż powód (tekst lub JSON error/message).
-            // POPRZEDEK: brak tej kontroli — 403 CSRF trafiało do gałęzi "sukcesu"
-            // (json() zwracał obiekt błędu bez id) i strona cicho nawigowała do /events.
-            if (!response.ok) {
-                return response.text().then(function(bodyText) {
-                    var reason = null;
-                    try {
-                        var parsed = JSON.parse(bodyText);
-                        if (parsed && (parsed.error || parsed.message)) {
-                            reason = String(parsed.error || parsed.message);
-                        }
-                    } catch (e) { /* ciało nie-JSON — zostaje ogólny komunikat */ }
-                    Toast.error(reason ? reason + ' [' + response.status + ']'
-                                      : 'Nie udało się utworzyć wydarzenia (' + response.status + ')');
-                }).catch(function() {
-                    Toast.error('Nie udało się utworzyć wydarzenia');
-                });
-            }
-            return response.json();
-        }).then(function(created) {
-            // Gałąź błędu kończy się undefined — nie nawiguj.
-            if (!created || !created.id) { return; }
-            var newEventId = created.id;
-            if (saveAndAddAnother) {
-                htmx.ajax('GET', '/events/new', {target: '#events-list-container', swap: 'innerHTML transition:true'});
-            } else {
-                // Full navigation to the list with ?focus= so the shared
-                // initFocusHighlight scrolls to and highlights the new row.
-                window.location.href = '/events?focus=' + newEventId;
-            }
-        }).catch(function(err) {
-            console.error('Create event error:', err);
-            Toast.error('Nie udało się utworzyć wydarzenia');
-        });
-        return false;
-    }
-</script>
+    
     </div>
     </section>
 </main>

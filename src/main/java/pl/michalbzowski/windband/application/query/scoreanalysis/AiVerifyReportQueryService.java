@@ -1,6 +1,5 @@
 package pl.michalbzowski.windband.application.query.scoreanalysis;
 
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -68,6 +67,12 @@ public class AiVerifyReportQueryService {
                 .toList();
         ProposalConsistency.Report verdicts = ProposalConsistency.check(checkRows, scoreFile.getPageCount());
 
+        List<CompositionInstrument> partPool = acceptedPool(analysis, scoreFile);
+        List<AiVerifyReportDto.PageRange> existingPartRanges = partPool.stream()
+                .filter(p -> p.getPageFrom() != null && p.getPageTo() != null && p.getPageFrom() <= p.getPageTo())
+                .map(p -> new AiVerifyReportDto.PageRange(p.getPageFrom(), p.getPageTo()))
+                .toList();
+
         List<AiVerifyReportDto.AiVerifyRow> rows = new java.util.ArrayList<>(base.proposals().size());
         for (int i = 0; i < base.proposals().size(); i++) {
             AiProposalPreview p = base.proposals().get(i);
@@ -75,10 +80,9 @@ public class AiVerifyReportQueryService {
                     verdicts.issues().size() > i ? verdicts.issues().get(i) : List.of();
             rows.add(new AiVerifyReportDto.AiVerifyRow(
                     p.role(), p.pageFrom(), p.pageTo(), p.confidence(), p.teamTag(),
-                    p.instrumentIdOrNull(), p.instrumentNameOrNull(), p.memberNames(), issues));
+                    p.instrumentIdOrNull(), p.instrumentNameOrNull(), p.memberNames(), issues,
+                    acceptedPartFor(partPool, p)));
         }
-
-        List<AiVerifyReportDto.PageRange> existingPartRanges = partRangesOf(analysis, scoreFile);
 
         List<AiVerifyReportDto.ExcludedRange> excludedRanges = exclusionRepository
                 .findAllByScoreFile(scoreFile).stream()
@@ -102,12 +106,13 @@ public class AiVerifyReportQueryService {
     }
 
     /**
-     * Pages already owned by stored parts of the composition — the UI's gap-coverage baseline.
-     * Preference goes to parts bound to THIS score file (page numbers are per-file); when the
-     * composition has no such binding (legacy rows) all part ranges take the baseline role.
+     * Stored parts of the composition that share this score file's page space (preference:
+     * parts bound to THIS file — page numbers are per-file; legacy compositions with no binding
+     * fall back to all parts). The pool feeds BOTH the gap-coverage baseline and the
+     * "głos przyjęty" state shown when the session is reopened.
      */
-    private List<AiVerifyReportDto.PageRange> partRangesOf(ScoreAnalysis analysis, ScoreFile file) {
-        var parts = partRepository.findAllByComposition(analysis.getComposition());
+    private List<CompositionInstrument> acceptedPool(ScoreAnalysis analysis, ScoreFile file) {
+        List<CompositionInstrument> parts = partRepository.findAllByComposition(analysis.getComposition());
         Long fileId = file.getId();
         List<CompositionInstrument> bound = new java.util.ArrayList<>();
         for (CompositionInstrument p : parts) {
@@ -115,14 +120,51 @@ public class AiVerifyReportQueryService {
                 bound.add(p);
             }
         }
-        Collection<CompositionInstrument> used = bound.isEmpty() ? parts : bound;
-        List<AiVerifyReportDto.PageRange> out = new java.util.ArrayList<>(used.size());
-        for (CompositionInstrument p : used) {
-            if (p.getPageFrom() != null && p.getPageTo() != null && p.getPageFrom() <= p.getPageTo()) {
-                out.add(new AiVerifyReportDto.PageRange(p.getPageFrom(), p.getPageTo()));
-            }
+        return bound.isEmpty() ? parts : bound;
+    }
+
+    /**
+     * Reopened session: find the part already accepted for this AI voice. An exact role + range
+     * match wins (verbatim accept); otherwise a SINGLE overlapping part of the same normalized
+     * role is taken as an unambiguous correction. Multiple overlaps without an exact match stay
+     * unmarked — safer to show "not accepted" than to attribute the wrong part.
+     */
+    private AiVerifyReportDto.AcceptedPart acceptedPartFor(List<CompositionInstrument> pool, AiProposalPreview p) {
+        if (pool.isEmpty() || p.role() == null) {
+            return null;
         }
-        return out;
+        String normRole = RoleInstrumentResolver.normalize(p.role());
+        int from = p.pageFrom();
+        int to = p.pageTo();
+        CompositionInstrument sole = null;
+        for (CompositionInstrument part : pool) {
+            String partRole = part.getInstrumentRole();
+            if (partRole == null || part.getPageFrom() == null || part.getPageTo() == null
+                    || !normRole.equals(RoleInstrumentResolver.normalize(partRole))) {
+                continue;
+            }
+            int pFrom = part.getPageFrom();
+            int pTo = part.getPageTo();
+            if (pFrom > to || pTo < from) {
+                continue; // no overlap with the AI range
+            }
+            if (pFrom == from && pTo == to) {
+                sole = part;
+                break;
+            }
+            if (sole != null) {
+                return null; // ambiguous: two parts of the same role overlap the AI range
+            }
+            sole = part;
+        }
+        if (sole == null) {
+            return null;
+        }
+        var instrument = sole.getInstrument();
+        return new AiVerifyReportDto.AcceptedPart(
+                sole.getPageFrom(), sole.getPageTo(),
+                instrument == null ? null : instrument.getId(),
+                instrument == null ? null : instrument.getName());
     }
 
     /**

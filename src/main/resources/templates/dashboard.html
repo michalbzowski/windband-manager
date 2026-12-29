@@ -26,7 +26,7 @@
                         </div>
                         <p th:text="${item.subtitle}">Opis</p>
                         <div class="upcoming-card-meta">
-                            <span th:text="${#temporals.format(item.date, 'dd.MM.yyyy')}">12.07.2026</span>
+                            <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(item.date)}">12.07.2026</span>
                             <span th:if="${item.startTime != null}" th:text="${#temporals.format(item.startTime, 'HH:mm')}">18:00</span>
                         </div>
                         <!-- Progress bar for attendance -->
@@ -69,7 +69,7 @@
                                 </a>
                             </td>
                             <td style="white-space: nowrap; font-size: 0.9rem; color: var(--pico-muted-color);">
-                                <div th:text="${#temporals.format(item.date, 'dd.MM.yyyy')}">12.07.2026</div>
+                                <div th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(item.date)}">12.07.2026</div>
                                 <div th:if="${item.startTime != null}" th:text="${#temporals.format(item.startTime, 'HH:mm')}" style="font-size: 0.85rem;">18:00</div>
                             </td>
                             <td th:if="${item.attendancePercentage != null}" style="min-width: 140px;">
@@ -116,7 +116,7 @@
                     </div>
                     <p th:text="${item.subtitle}">Opis</p>
                     <div class="upcoming-card-meta">
-                        <span th:text="${#temporals.format(item.date, 'dd.MM.yyyy')}">12.07.2026</span>
+                        <span th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(item.date)}">12.07.2026</span>
                         <span th:if="${item.startTime != null}" th:text="${#temporals.format(item.startTime, 'HH:mm')}">18:00</span>
                     </div>
                     <!-- Progress bar for attendance -->
@@ -159,7 +159,7 @@
                             </a>
                         </td>
                         <td style="white-space: nowrap; font-size: 0.9rem; color: var(--pico-muted-color);">
-                            <div th:text="${#temporals.format(item.date, 'dd.MM.yyyy')}">12.07.2026</div>
+                            <div th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(item.date)}">12.07.2026</div>
                             <div th:if="${item.startTime != null}" th:text="${#temporals.format(item.startTime, 'HH:mm')}" style="font-size: 0.85rem;">18:00</div>
                         </td>
                         <td th:if="${item.attendancePercentage != null}" style="min-width: 140px;">

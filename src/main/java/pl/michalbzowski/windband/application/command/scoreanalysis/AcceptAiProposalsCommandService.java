@@ -39,6 +39,11 @@ import pl.michalbzowski.windband.domain.member.InstrumentRepository;
  * human mapping) and reported. A repeated role with a DIFFERENT page range is a distinct voice
  * block (e.g. „Puzon I B♭" on pages 45 and 48 of Amerland) — both blocks are accepted verbatim.
  *
+ * <p>The acceptance stage implements the TAG rule: a band TAG (instrument) is a group of DISTINCT
+ * voices — different roles mapped to the same instrument (e.g. „Puzon I"/„Puzon II"/„Puzon III" or
+ * „Tuba I"/„Tuba II") stay separate parts with their own page ranges; the tag only groups them, it
+ * never merges the voices into one part.
+ *
  * <p>{@code PartSource}: the chosen instrument equals the resolver's candidate for the role →
  * {@link PartSource#AI} (accepted verbatim); any other choice → {@link PartSource#HYBRID}.
  */
@@ -95,7 +100,7 @@ public class AcceptAiProposalsCommandService {
      * parts already saved in the composition carry a database id; blocks created or corrected
      * WITHIN one acceptance batch carry {@code id = null}. The guards treat both uniformly.
      */
-    public record StoredPart(Long id, int pageFrom, int pageTo, String role) {}
+    public record StoredPart(Long id, int pageFrom, int pageTo, String role, Long instrumentId) {}
 
     /** Shared immutable state of one acceptance run (guards + artefacts), reused by both endpoints. */
     private record AcceptContext(
@@ -202,7 +207,8 @@ public class AcceptAiProposalsCommandService {
             part.verify(verifier, Instant.now());
             partRepository.save(part);
             existingParts.add(partKey(normRole, row.pageFrom(), row.pageTo()));
-            createdNow.add(new StoredPart(null, row.pageFrom(), row.pageTo(), row.role()));
+            createdNow.add(new StoredPart(null, row.pageFrom(), row.pageTo(), row.role(), instrument.getId()));
+
             created++;
             clearExclusionsInto(ctx, clearedMarks, row.pageFrom(), row.pageTo());
         }
@@ -323,7 +329,8 @@ public class AcceptAiProposalsCommandService {
             part.verify(verifier, Instant.now());
             partRepository.save(part);
             ctx.existingParts().add(partKey(normRole, pageFrom, pageTo));
-            createdNow.add(new StoredPart(null, pageFrom, pageTo, row.role()));
+            createdNow.add(new StoredPart(null, pageFrom, pageTo, row.role(), instrument.getId()));
+
             created++;
             clearExclusionsInto(ctx, excludedCleared, pageFrom, pageTo);
             if (sourceValue == PartSource.AI) {
@@ -393,7 +400,7 @@ public class AcceptAiProposalsCommandService {
         target.verify(verifier, Instant.now());
         partRepository.save(target);
         updatedIds.add(own.get(0).id());
-        createdNow.add(new StoredPart(null, pageFrom, pageTo, displayRole));
+        createdNow.add(new StoredPart(null, pageFrom, pageTo, displayRole, instrument.getId()));
         if (superseded != null) {
             // Stary zakres tej samej partii nie pokrywa już stron — klient odsłania je jako lukę.
             superseded.add(new SupersededPart(own.get(0).pageFrom(), own.get(0).pageTo()));
@@ -552,7 +559,8 @@ public class AcceptAiProposalsCommandService {
                 continue;
             }
             existingParts.add(partKey(normalize(part.getInstrumentRole()), from, to));
-            storedParts.add(new StoredPart(part.getId(), from, to, part.getInstrumentRole()));
+            storedParts.add(new StoredPart(part.getId(), from, to, part.getInstrumentRole(),
+                    part.getInstrument() == null ? null : part.getInstrument().getId()));
         }
         return new AcceptContext(composition, known, knownRoles, existingParts, scoreFile, storedParts);
     }

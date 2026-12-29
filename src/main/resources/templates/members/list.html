@@ -136,10 +136,10 @@
                                 <span th:if="${m.phone}" th:text="${m.phone}" style="display:block; color:#5c6f82;">123456789</span>
                             </td>
                             <td data-label="Dołączył">
-                                <small th:if="${m.joinedDate}" th:text="${#temporals.format(m.joinedDate, 'dd-MM-yyyy')}">01-01-2024</small>
+                                <small th:if="${m.joinedDate}" th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(m.joinedDate)}">01-01-2024</small>
                             </td>
                             <td data-label="Rezygnacja">
-                                <span class="inactive-badge"><th:block th:if="${m.resignedDate}" th:text="${#temporals.format(m.resignedDate, 'dd-MM-yyyy')}" /><th:block th:unless="${m.resignedDate}">Bez daty</th:block></span>
+                                <span class="inactive-badge"><th:block th:if="${m.resignedDate}" th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(m.resignedDate)}" /><th:block th:unless="${m.resignedDate}">Bez daty</th:block></span>
                             </td>
                             <td data-label="Akcje" style="min-width: 7rem;">
                                 <a th:href="@{/members/{id}/detail(id=${m.id})}" class="outline small" style="text-decoration:none; display:inline-block;">Szczegóły</a>
@@ -200,7 +200,7 @@
                                 <span th:if="${m.phone}" th:text="${m.phone}" style="display:block; color:#5c6f82;">123456789</span>
                             </td>
                             <td data-label="Dołączył" style="min-width: 8rem;">
-                                <small th:if="${m.joinedDate}" th:text="${#temporals.format(m.joinedDate, 'dd-MM-yyyy')}">01-01-2024</small>
+                                <small th:if="${m.joinedDate}" th:text="${T(pl.michalbzowski.windband.util.PlDateFormatter).full(m.joinedDate)}">01-01-2024</small>
                             </td>
                             <td data-label="Akcje" style="min-width: 7rem;">
                                 <a th:href="@{/members/{id}/detail(id=${m.id})}" class="outline small" style="text-decoration:none; display:inline-block;">Szczegóły</a>
