@@ -139,37 +139,43 @@ class CompositionDetailPartsUiTest extends UiTestBase {
         // The page shell (header fragment) — present on every layout page.
         wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector(".menu-btn")));
 
-        // ── Bug 3: the row must render ALL FIVE cells with the real stored values. ───────────
-        // (Mockup: „Strona od" + „Strona do" merged into one „Strony" range column, so the
-        // table is now Instrument | Rola | Plik nut | Strony | Akcje — five columns.)
+        // ── Bug 3: the row must render ALL cells with the real stored values. ───────────
+        // Drzewo tag → głosy (2026-12-29): the flat 5-column table became a TREE —
+        // a TAG header row (Trąbka) + the VOICE row beneath it (4 columns:
+        // Tag/Głos | Plik nut | Strony | Akcje). K3: this seed is a SINGLE-VOICE tag,
+        // so the 📤 action lives on the TAG header, not on the voice row.
         wait.until(ExpectedConditions.presenceOfElementLocated(
-                By.cssSelector("#existing-parts tbody tr:not(.empty-row)")));
+                By.cssSelector("#existing-parts tbody tr.tag-row")));
 
-        List<WebElement> rows = driver.findElements(By.cssSelector("#existing-parts tbody tr:not(.empty-row)"));
-        assertThat(rows).as("at least one saved part row is rendered").isNotEmpty();
+        WebElement tagRow = driver.findElement(By.cssSelector("#existing-parts tbody tr.tag-row"));
+        assertThat(tagRow.getText()).as("tag header carries the instrument name")
+                .containsIgnoringCase("Trąbka");
 
-        WebElement row = rows.get(0);
+        WebElement row = driver.findElement(By.cssSelector("#existing-parts tbody tr.voice-row"));
         List<WebElement> cells = row.findElements(By.tagName("td"));
-        assertThat(cells).as("the parts row has all five columns (Instrument…Akcje)").hasSize(5);
+        assertThat(cells).as("the voice row has all four columns (Tag/Głos…Akcje)").hasSize(4);
 
-        assertThat(cells.get(0).getText()).as("Instrument cell").containsIgnoringCase("Trąbka");
-        assertThat(cells.get(1).getText()).as("Rola cell").isEqualToIgnoringWhitespace("Partytura");
-        assertThat(cells.get(2).getText()).as("Plik nut cell (the exact expression that crashed " +
+        assertThat(cells.get(0).getText()).as("Głos cell (role)")
+                .isEqualToIgnoringWhitespace("Partytura");
+        assertThat(cells.get(1).getText()).as("Plik nut cell (the exact expression that crashed " +
                 "EL1008E — 'scoreFileName' on the entity)")
                 .isNotBlank();
-        assertThat(cells.get(2).getText().contains("(dowolny plik)")).as("a bound score file shows " +
+        assertThat(cells.get(1).getText().contains("(dowolny plik)")).as("a bound score file shows " +
                 "its name, not the '(dowolny plik)' fallback").isFalse();
-        // page_range() DTO method: pageFrom=1, pageTo=5 → "1–5" (en-dash per the UI copybook).
-        assertThat(cells.get(3).getText()).as("Strony cell (merged page range 1–5)")
-                .isEqualToIgnoringWhitespace("1–5");
+        // pageFrom=1, pageTo=5 → "s. 1–5" (en-dash per the UI copybook) — the Strony column is index 2.
+        assertThat(cells.get(2).getText()).as("Strony cell (merged page range 1–5)")
+                .contains("1–5");
 
-        // ── Bug 3b: the Akcje cell carries the 📤 Udostępnij button (it was cut off before). ──
-        WebElement shareBtn = cells.get(4).findElement(By.cssSelector(".part-share-btn"));
-        assertThat(shareBtn.getText()).as("Udostępnij action in the row").contains("Udostępnij");
+        // ── K3: single-voice tag — 📤 is on the TAG header, NOT on the voice row. ───────
+        WebElement shareBtn = tagRow.findElement(By.cssSelector(".tag-share-btn"));
+        assertThat(shareBtn.getText()).as("Udostępnij tag action in the tag header").contains("Udostępnij");
+        boolean voiceHasShare = !row.findElements(By.cssSelector(".part-share-btn")).isEmpty();
+        assertThat(voiceHasShare).as("K3 — a single-voice tag exposes no per-voice share button")
+                .isFalse();
 
         // ── US-7.11 regression: the share link must be the PUBLIC TOKENIZED URL — a 122-bit
         // random path segment that carries no band/composition/part id (iterable-URL leak was
-        // the reported vulnerability) and resolves without login.
+        // the reported vulnerability) and resolves without login. Tag level → /public/tags/.
         shareBtn.click();
         wait.until(driver -> {
             Boolean open = ((Boolean) ((JavascriptExecutor) driver).executeScript(
@@ -177,13 +183,13 @@ class CompositionDetailPartsUiTest extends UiTestBase {
                     "return d && (d.open === true || d.hasAttribute('open'));"));
             return Boolean.TRUE.equals(open);
         });
-        // The link is fetched asynchronously via GET .../token — wait for the input to fill.
+        // The link is fetched asynchronously via GET .../tags/{id}/token — wait for the input to fill.
         String shareLink = wait.until(driver -> {
             String v = driver.findElement(By.id("share-link-input")).getAttribute("value");
             return (v != null && !v.isEmpty()) ? v : null;
         });
-        assertThat(shareLink).as("share link is /public/parts/<uuid>, leaking no ids")
-                .matches(".*/public/parts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+        assertThat(shareLink).as("tag share link is /public/tags/<uuid>, leaking no ids")
+                .matches(".*/public/tags/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
         assertThat(shareLink).doesNotContain("/bands/").doesNotContain("/compositions/");
         ((JavascriptExecutor) driver).executeScript(
                 "var d = document.getElementById('part-share-modal'); if (d && d.close) { d.close(); }");

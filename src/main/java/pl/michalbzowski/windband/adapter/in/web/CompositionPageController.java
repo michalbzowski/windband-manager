@@ -1,5 +1,6 @@
 package pl.michalbzowski.windband.adapter.in.web;
 
+import java.util.Map;
 import java.util.Objects;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,8 @@ public class CompositionPageController {
     private final ScoreAnalysisQueryService analysisQueryService;
     private final InstrumentQueryService instrumentQueryService;
     private final BookletQueryService bookletQueryService;
+    private final pl.michalbzowski.windband.application.query.composition.CompositionTreeQueryService treeQueryService;
+    private final pl.michalbzowski.windband.application.command.composition.VoiceMergeCommandService voiceMergeService;
 
     @GetMapping
     public String list(@PathVariable Long bandId,
@@ -325,6 +328,40 @@ public class CompositionPageController {
         return "redirect:/bands/" + bandId + "/compositions/" + id;
     }
 
+    /**
+     * Drzewo tag → głosy (K6) — the EXPLICIT merge of two key-variant voices into one
+     * („Puzon 1 (Kl. Wiol)" + „Puzon 1" → „Puzon 1"). JSON body: {partAId, partBId, targetRole}.
+     * The page reloads on success so the tree re-renders from the new single row.
+     */
+    @PostMapping("/{id}/parts/merge")
+    public String mergeVoices(@PathVariable Long bandId, @PathVariable Long id,
+                              @AuthenticationPrincipal OidcUser oidcUser,
+                              @org.springframework.web.bind.annotation.RequestBody Map<String, Object> body) {
+        requireBandAccess(oidcUser, bandId);
+        long partAId = toLong(body.get("partAId"));
+        long partBId = toLong(body.get("partBId"));
+        String targetRole = body.get("targetRole") == null ? "" : String.valueOf(body.get("targetRole"));
+        String actor = oidcUser != null && oidcUser.getName() != null
+                ? oidcUser.getName()
+                : (oidcUser != null && oidcUser.getSubject() != null ? oidcUser.getSubject() : "band:" + bandId);
+        voiceMergeService.merge(bandId, id, partAId, partBId, targetRole, actor);
+        return "redirect:/bands/" + bandId + "/compositions/" + id;
+    }
+
+    private static long toLong(Object value) {
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        if (value != null) {
+            try {
+                return Long.parseLong(String.valueOf(value).trim());
+            } catch (NumberFormatException ignored) {
+                // fall through to the friendly error below
+            }
+        }
+        throw new IllegalArgumentException("Nieprawidłowy identyfikator głosu.");
+    }
+
     private String firstFieldError(BindingResult bindingResult) {
         return bindingResult.getFieldErrors().stream()
                 .map(fe -> fe.getDefaultMessage())
@@ -365,6 +402,10 @@ public class CompositionPageController {
         // for this composition, plus the band roster's instrument list for the picker dropdown.
         model.addAttribute("parts", scoreFileListQueryService.partsFor(id, bandId));
         model.addAttribute("bandInstruments", instrumentQueryService.findAll(bandId));
+        // Drzewo tag → głosy (K1/K3): the same voices grouped under their tag, in the band's
+        // defined order — the read model behind the tree UI on this page.
+        model.addAttribute("tree", treeQueryService.build(
+                scoreFileListQueryService.partsFor(id, bandId), instrumentQueryService.findAll(bandId)));
         model.addAttribute("composition", composition);
         model.addAttribute("bandId", bandId);
         // 2026-12-zestaw-druku — przycisk zestawu do druku tylko gdy zespół ma zdefiniowane książeczki.
