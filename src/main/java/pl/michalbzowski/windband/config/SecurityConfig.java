@@ -11,6 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import pl.michalbzowski.windband.adapter.in.security.CsrfTokenMaterializationFilter;
 import pl.michalbzowski.windband.adapter.in.security.KeycloakOAuth2UserService;
 import pl.michalbzowski.windband.adapter.in.security.WindbandOidcUser;
 
@@ -105,6 +106,12 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // Issue #390: repozytorium wyciągnięte do zmiennej, żeby TA SAMEInstancja
+        // trafiła zarówno do .csrf(), jak i do filtru materializującego — filtr
+        // jawnie zapisuje token (Set-Cookie: XSRF-TOKEN) niezależnie od semantyki
+        // leniwego dostawcy w danej wersji Spring Security.
+        org.springframework.security.web.csrf.CookieCsrfTokenRepository csrfRepository =
+                org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse();
         return http
                 // Pentest P1 (A01): CSRF protection. The token lives in a readable cookie
                 // (XSRF-TOKEN) so the existing JS helpers (windband-utils.js) and the
@@ -117,10 +124,19 @@ public class SecurityConfig {
                 // 403. The plain handler accepts raw tokens from both hidden fields and
                 // headers, which is what our JS contract requires.
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(
-                                org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(
                                 new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler()))
+
+                // Issue #390: materializuj token CSRF przy KAŻDYM żądaniu (Set-Cookie
+                // XSRF-TOKEN). Bez tego strony bez formularza th:action nigdy nie
+                // dotykają leniwego tokena, a pierwszy fetch-based POST po logowaniu
+                // przychodzi bez nagłówka (403). Filtr stoi TUŻ za CsrfFilter, więc
+                // czyta atrybut ustawiany przez CsrfTokenRequestAttributeHandler.
+                .addFilterAfter(
+                        new CsrfTokenMaterializationFilter(csrfRepository),
+                        org.springframework.security.web.csrf.CsrfFilter.class
+                )
 
                 // Pentest P2 (A02): nagłówki bezpieczeństwa. Spring Security domyślnie
                 // stawia X-Content-Type-Options: nosniff oraz X-Frame-Options: SAMEORIGIN

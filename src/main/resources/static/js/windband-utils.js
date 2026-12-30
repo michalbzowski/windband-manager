@@ -85,18 +85,37 @@
         var originalOptions = options || {};
         var toastMessage = originalOptions.toastMessage;
         var showSuccessToast = originalOptions.showSuccessToast !== false;
+        var method = (originalOptions.method || 'GET').toUpperCase();
+        var stateChanging = method !== 'GET' && method !== 'HEAD';
 
         // Add CSRF token header if present
         var csrfToken = getCookie('XSRF-TOKEN');
-        console.log('fetchWithWorkflow: CSRF token from cookie:', csrfToken);
         if (csrfToken) {
             var headers = originalOptions.headers || {};
             headers['X-XSRF-TOKEN'] = csrfToken;
             originalOptions.headers = headers;
-            console.log('fetchWithWorkflow: Headers after adding CSRF:', originalOptions.headers);
         }
 
-        return fetch(url, originalOptions).then(function (response) {
+        // #390: pierwszy POST zmieniający stan po logowaniu może przyjść zanim
+        // ciasteczko XSRF-TOKEN istnieje; odpowiedź 403 je materializuje. Ponów
+        // raz z odświeżonym ciasteczkiem, aby użytkownik nie widział fałszywego
+        // błędu (obrona w głąb obok serwerowego filtru materializującego).
+        function fetchWithCsrfRetry() {
+            return fetch(url, originalOptions).then(function (response) {
+                if (response.status === 403 && stateChanging) {
+                    var retryToken = getCookie('XSRF-TOKEN');
+                    var sentToken = (originalOptions.headers || {})['X-XSRF-TOKEN'];
+                    if (retryToken && retryToken !== sentToken) {
+                        var retryOptions = Object.assign({}, originalOptions);
+                        retryOptions.headers = Object.assign({}, originalOptions.headers, { 'X-XSRF-TOKEN': retryToken });
+                        return fetch(url, retryOptions);
+                    }
+                }
+                return response;
+            });
+        }
+
+        return fetchWithCsrfRetry().then(function (response) {
             console.log('fetchWithWorkflow: Response status:', response.status);
             if (toastMessage) {
                 if (response.ok) {

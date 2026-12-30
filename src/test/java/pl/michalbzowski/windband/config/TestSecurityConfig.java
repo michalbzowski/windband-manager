@@ -61,6 +61,9 @@ public class TestSecurityConfig {
     @Bean
     public SecurityFilterChain testSecurityFilterChain(HttpSecurity http,
                                                        AuthenticationManager testAuthenticationManager) throws Exception {
+        // Issue #390: ta sama instancja repozytorium w .csrf() i w filtrze.
+        org.springframework.security.web.csrf.CookieCsrfTokenRepository csrfRepository =
+                org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse();
         return http
                 // Issue #167: the chain used the globally assembled AuthenticationManager, whose
                 // provider order differs between a laptop and a CI runner — the principal that
@@ -70,10 +73,16 @@ public class TestSecurityConfig {
                 // PLAIN request handler — see SecurityConfig for why the 5.8+ default
                 // XOR-masked handler breaks the raw X-XSRF-TOKEN cookie/header pattern.
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(
-                                org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(
                                 new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler()))
+                // Issue #390: lustro łańcucha produkcyjnego — token CSRF materializowany
+                // przy każdym żądaniu, żeby testy miały dokładnie ten sam kontrakt
+                // anty-forgery co prod (first-POST po logowaniu bez 403).
+                .addFilterAfter(
+                        new pl.michalbzowski.windband.adapter.in.security.CsrfTokenMaterializationFilter(csrfRepository),
+                        org.springframework.security.web.csrf.CsrfFilter.class
+                )
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
