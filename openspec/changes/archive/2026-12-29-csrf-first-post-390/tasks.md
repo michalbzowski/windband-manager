@@ -5,4 +5,4 @@
 - [x] Fix A: `CsrfTokenMaterializationFilter` + rejestracja `addFilterAfter(CsrfFilter.class)` w SecurityConfig.
 - [x] Fix B: retry przy 403 w `fetchWithToast` + usunięcie console.log wyciekającego tokena.
 - [x] Test GREEN + cała brama (`scripts/agent-verify.sh`).
-- [ ] PR + CI + merge + zamknięcie #390 + deploy Railway.
+- [x] PR #410 + CI (wszystkie joby success) + merge + zamknięcie #390; deploy Railway automatyczny z main (§8 workflow).
