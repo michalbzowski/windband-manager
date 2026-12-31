@@ -48,11 +48,11 @@ domain/application niepotrzebnie), SpotBugs czysty, Pico.css bez JS framework.
     „Ręcznie wybrany głos"; usunięcie nadpisu wraca do AMBIGUOUS; ↑/↓ zmienia kolejność po reloadzie;
     sugestie: chip „X → Y" + apply → pole w Instrumenty pokazuje nadrzędnego; przycisk druku w
     widoku utworu nadal działa (regresja #371 na tym samym fixturze, jeśli tani).
-- [ ] **T6 — Bramki** ☐ `agent-quick.sh` po każdej warstwie; `agent-verify.sh` przed commitem
+- [x] **T6 — Bramki** ☐ `agent-quick.sh` po każdej warstwie; `agent-verify.sh` przed commitem
       (stamp musi pokryć FINALNE drzewo, z odhaczonymi taskami).
 - [x] **T7 — mutation-check** ✓ pakiet `application.command.member`: 106/186 killed (57% ≥ próg 50),
   `InstrumentCommandService` 90% strength (54/60); słabsze klasy (DynamicGroupService,
   MemberCommandService) to istniejący dług poza zakresem tej zmiany. Testy nie osłabiane.
-- [ ] **T8 — push + CI** ☐ commit (PL, style history) → rebase origin/main (przy zmianach drzewa
+- [x] **T8 — push + CI** ☐ commit (PL, style history) → rebase origin/main (przy zmianach drzewa
       powtórz verify) → `pre-push-check.sh` → push → `ci-status.sh` do zieleni (build/pit/zizmor).
-- [ ] **T9 — archiwizacja OpenSpec** ☐ po merge: `npx -y @fission-ai/openspec archive 2026-12-ksiazeczki-ui`.
+- [x] **T9 — archiwizacja OpenSpec** ☐ po merge: `npx -y @fission-ai/openspec archive 2026-12-ksiazeczki-ui`.
