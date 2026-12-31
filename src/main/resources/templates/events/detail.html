@@ -433,8 +433,9 @@
             if (!pendingCid) return;
             var eventId = window.location.pathname.split('/')[2];
             closeRemoveModal();
+            // CSRF (audyt 2026-12-31): DELETE bez tokenu = 403.
             fetch('/events/' + eventId + '/compositions/' + pendingCid,
-                    {method: 'DELETE', credentials: 'same-origin', redirect: 'manual'})
+                    {method: 'DELETE', credentials: 'same-origin', redirect: 'manual', headers: csrfHeaders()})
                 .then(function (response) {
                     if (response.status === 0 || response.ok) {
                         window.location.href = '/events/' + eventId;
@@ -915,9 +916,10 @@
 
                     const eventId = document.querySelector('#events-content').getAttribute('data-event-id');
                     
+                    // CSRF (audyt 2026-12-31): DELETE bez tokenu = 403.
                     const response = await fetch(`/api/events/${eventId}`, {
                         method: 'DELETE',
-                        headers: {'Content-Type': 'application/json'}
+                        headers: csrfHeaders({'Content-Type': 'application/json'})
                     });
 
                     if (response.ok) {
@@ -1184,9 +1186,10 @@
                     return;
                 }
 
+                // CSRF (audyt 2026-12-31): DELETE bez tokenu = 403.
                 const response = await fetch(`/api/rehearsals/${rehearsalId}`, {
                     method: 'DELETE',
-                    headers: {'Content-Type': 'application/json'}
+                    headers: csrfHeaders({'Content-Type': 'application/json'})
                 });
 
                 if (response.ok) {

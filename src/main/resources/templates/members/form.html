@@ -272,9 +272,11 @@
                             }
                             // Use activeTeamId instead of hardcoded band ID
                             var attrUrl = '/api/bands/' + activeTeamId + '/attribute-defs/' + attrId + '/members/' + memberId;
+                            // CSRF (audyt 2026-12-31): POST atrybutów członka
+                            // bez tokenu = ciche 403 (Promise.all bez .catch).
                             attrPromises.push(fetch(attrUrl, {
                                 method: 'POST',
-                                headers: {'Content-Type': 'application/json'},
+                                headers: csrfHeaders({'Content-Type': 'application/json'}),
                                 body: JSON.stringify({value: value})
                             }));
                         });
