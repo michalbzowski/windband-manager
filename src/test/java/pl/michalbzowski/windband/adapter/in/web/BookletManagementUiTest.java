@@ -230,6 +230,16 @@ class BookletManagementUiTest extends UiTestBase {
                 return firstIdx >= 0 && secondIdx >= 0 && firstIdx > secondIdx;
             } catch (org.openqa.selenium.StaleElementReferenceException e) {
                 return false;
+            } catch (org.openqa.selenium.WebDriverException e) {
+                // Chrome under load sometimes reports the in-flight document swap as a
+                // generic inspector error ("Node with given id does not belong to the
+                // document") instead of StaleElementReferenceException — same "not ready
+                // yet" semantics, so treat it identically. Anything else propagates.
+                String msg = e.getMessage();
+                if (msg != null && msg.contains("does not belong to the document")) {
+                    return false;
+                }
+                throw e;
             }
         });
         String after = driver.findElement(By.cssSelector("#booklet-works-" + id)).getText();

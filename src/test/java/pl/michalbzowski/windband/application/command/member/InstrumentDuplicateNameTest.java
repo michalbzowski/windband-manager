@@ -3,6 +3,7 @@ package pl.michalbzowski.windband.application.command.member;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import pl.michalbzowski.windband.BaseIntegrationTest;
 import pl.michalbzowski.windband.domain.band.Band;
 import pl.michalbzowski.windband.domain.band.BandRepository;
@@ -13,7 +14,13 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Issue #269 — adding a tag whose name is already used produced HTTP 500.
+ * <p>Class-level {@code @Transactional}: every test here commits instrument rows into the
+ * shared Testcontainers database unless the test transaction is rolled back. Sibling suites
+ * assert an exact instrument-tag set for band 1 (e.g.
+ * {@code ScoreAnalysisCommandServiceIT.start_passesBandInstrumentTagsToRunner}), so committed
+ * rows leak across classes under surefire's filesystem run order.
+ *
+ * <p>Issue #269 — adding a tag whose name is already used produced HTTP 500.
  *
  * <p>Measured on {@code origin/main} with a probe (duplicate "Trąbka" in the same band):
  * the command service saved straight through, the DB unique index
@@ -34,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   <li>renaming a tag to its own name (even in another case) is not a self-collision.</li>
  * </ul>
  */
+@Transactional
 class InstrumentDuplicateNameTest extends BaseIntegrationTest {
 
     @Autowired

@@ -1858,11 +1858,18 @@
     errEl.textContent = ''; errEl.classList.add('hidden');
 
     var url = '/bands/' + bandId + '/compositions/' + compId + '/parts/' + currentPartId + '/share';
+    // POST /share wymaga nagłówka X-XSRF-TOKEN: bez niego Spring Security odrzuca mutację —
+    // w produkcji (ścieżki nie-/api) podmienia ją na 302→/, fetch podąża za przekierowaniem
+    // i widzi resp.ok=true, więc okienko pokazywało fałszywe „✓ zlecenie przyjęte”,
+    // a żaden e-mail nie odlatywał. csrfHeader() to ten sam helper, którego używa
+    // POST /rotate — jedno źródło tokenu w tej instancji skryptu.
+    var shareHeaders = csrfHeader();
+    shareHeaders['Content-Type'] = 'application/json';
     var resp;
     try {
       resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: shareHeaders,
         body: JSON.stringify({ recipientsCsv: raw })
       });
     } catch (netErr) {

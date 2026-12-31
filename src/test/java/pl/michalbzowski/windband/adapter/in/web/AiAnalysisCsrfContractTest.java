@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Kontrakt CSRF dla surowych {@code fetch()} w dialogu analizy AI
+ * Kontrakt CSRF dla surowych {@code fetch()} w dialogu analizy AI i okienku udziału
  * ({@code templates/compositions/detail.html}).
  *
  * <p><b>Dlaczego osobny test, skoro mamy suitę Selenium.</b> W profilu testowym
@@ -92,5 +92,16 @@ class AiAnalysisCsrfContractTest {
                 .as("tworzenie tagu musi używać csrfHeadersAi()")
                 .contains("csrfHeadersAi()")
                 .doesNotContain("getCookieLocal");
+    }
+
+    @Test
+    @DisplayName("POST /parts/{id}/share (okienko udziału) wysyła token CSRF (csrfHeader())")
+    void shareFetchSendsCsrf() throws Exception {
+        String block = window(template(), "'/parts/' + currentPartId + '/share'", 900);
+        assertThat(block)
+                .as("wysyłka partitury musi używać csrfHeader() — bez X-XSRF-TOKEN serwer "
+                        + "w produkcji podmienia mutację na 302→/ (fetch widzi resp.ok=true), "
+                        + "więc okienko pokazywało fałszywy sukces, a e-maile nie odlatywały")
+                .contains("csrfHeader()");
     }
 }
