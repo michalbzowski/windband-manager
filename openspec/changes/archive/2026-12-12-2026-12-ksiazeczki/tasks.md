@@ -6,7 +6,14 @@ Nie zaznaczaj [x] bez uruchomionej weryfikacji danego taska.
 **Dostawa w dwóch PR-ach (bez stacked):** PR-1 = T0–T7 (dane + sub-tagi + CRUD + macierz);
 PR-2 = T8–T13 (stronicowanie + PDF). Każde po agent-verify + zielonym CI.
 
-- [ ] T0. Worktree: `git worktree add ~/.hermes/cache/scratch/wm-ksiazeczki -b feat/ksiazeczki origin/main`
+**Domknięcie ewidencji (2026-12-31):** T8–T13 zrealizowane po archiwizacji —
+#371 (zestaw do druku per książeczka: `PdfAssembler` + `CompositionPrintSetController`,
+raster 150 DPI zamiast wektorowego N-up — decyzja ze spike'a `PrintSetPdfSpikeTest`;
+PDFBox 3.0.7 nie ma wektorowego N-up) oraz #372 (testy UI stabilne). T9/T10 w innym
+kształcie niż plan: druk realizuje print-set kompozycji, nie `/booklets/{id}/print`;
+T11 pokryte `BookletManagementUiTest` + `CompositionPrintSetUiTest`.
+
+- [x] T0. Worktree: `git worktree add ~/.hermes/cache/scratch/wm-ksiazeczki -b feat/ksiazeczki origin/main`
       (współdzielone checkout — patrz skill windband-manager-workflow §2/§3)
 - [x] T1. Migracja V53 `instruments.parent_tag_id` (self-FK, nullable, band-scope; ikona) +
       `Instrument.parentTag` z guardem głębokości ≤ 1 i samostopem (analog `setAliasOf`)
@@ -25,18 +32,18 @@ PR-2 = T8–T13 (stronicowanie + PDF). Każde po agent-verify + zielonym CI.
 - [x] T7. Widok „Weryfikacja": macierz utwór × instrument, stany z T5, select nadpisu
       (głosy utworu + „brak w utworze") z swapem wiersza; test UI: brak → wybór → odświeżenie →
       stan NADPISANY/BRAK_W_UTWORZE utrwalony (PR-1 kończy się tu)
-- [ ] T8. `BookletPager` + `SheetPacker` (czyste, bez Spring): puste strony dla startu na
+- [x] T8. `BookletPager` + `SheetPacker` (czyste, bez Spring): puste strony dla startu na
       stronie nieparzystej; siatka slotów/strona (A4 vs format) + mapowanie karta/przód/tył;
       testy: utwory 1p/2p/3p, A4 exakt, 15×10, orientacje
-- [ ] T9. `BookletPdfService`: wybór ScoreFile (wykorzystanie `PartLinkQueryService`),
+- [x] T9. `BookletPdfService`: wybór ScoreFile (wykorzystanie `PartLinkQueryService`),
       `PdfPageExtractor`, skalowanie do formatu (form-XObject, fit+centrowanie; raster fallback),
       złożenie A4 dwustronne; fail-closed przy nierozstrzygniętym brakach (422 + lista)
-- [ ] T10. Endpoint `GET /booklets/{id}/print?instrumentId=…` + przycisk „Drukuj (PDF)" per
+- [x] T10. Endpoint `GET /booklets/{id}/print?instrumentId=…` + przycisk „Drukuj (PDF)" per
       instrument na widoku książki; test: content-type, magic `%PDF`, liczba stron = suma głosów +
       puste wyrównujące (fixture PDF)
-- [ ] T11. Test UI końcowy (Selenium): pełny scenariusz od utworu tagów → książeczki → macierzy →
+- [x] T11. Test UI końcowy (Selenium): pełny scenariusz od utworu tagów → książeczki → macierzy →
       pobrania PDF; samokaliibracja DOM, waits po htmx-settle; forkCount=1, bez sztywnych liczników
-- [ ] T12. Bramki: `agent-quick.sh` per warstwa po drodze; `mutation-check.sh 'pl.michalbzowski.windband.domain.booklet.*'`
+- [x] T12. Bramki: `agent-quick.sh` per warstwa po drodze; `mutation-check.sh 'pl.michalbzowski.windband.domain.booklet.*'`
       (+ pakiet services ruszany w matching/pagination); `agent-verify.sh` przed commitem (×2 po rebasie)
-- [ ] T13. `pre-push-check.sh` → push → `ci-status.sh feat/ksiazeczki` do zieleni;
+- [x] T13. `pre-push-check.sh` → push → `ci-status.sh feat/ksiazeczki` do zieleni;
       archiwizacja `npx -y @fission-ai/openspec archive 2026-12-ksiazeczki` po merge
