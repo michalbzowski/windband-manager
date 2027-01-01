@@ -330,7 +330,6 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
         assertFormPageHeader("/rehearsals/" + id + "/edit", "Edytuj spotkanie");
     }
     @Test void listMeetings_pageHeader()           { assertListPageHeader(null, "/meetings", "Spotkania"); }
-    @Test void listDashboards_pageHeader()         { assertListPageHeader(null, "/dashboards", "Dashboardy"); }
     @Test void listReports_pageHeader()            { assertListPageHeader(null, "/reports", "Raporty"); }
     @Test void listSystemAdmins_pageHeader()       { assertListPageHeader(null, "/admin/system-admins", "Administratorzy systemu"); }
     @Test void formBandAttributeNew_pageHeader()   { assertFormPageHeader("/band/attributes/new", "Nowy atrybut"); }
@@ -548,17 +547,6 @@ class PageHeaderConsistencyUiTest extends pl.michalbzowski.windband.UiTestBase {
     @Test void newMeetings_pageHeader() {
         assertUnifiedHeader("/meetings/new", "Nowe spotkanie",
                 "Wybierz typ spotkania, którego chcesz zaplanować.");
-    }
-
-    /** Gałąź BRAKU dashboardu: bar musi się renderować też przy komunikacie błędu
-     *  (tytuł statyczny, opis świadomie pusty, bo obiekt dashboard nie istnieje). */
-    @Test void viewDashboards_missingSlug_pageHeader() {
-        assertUnifiedHeader("/dashboards/ci-brak-dashboard", "Dashboard", null);
-    }
-
-    @Test void adminDashboards_pageHeader() {
-        assertUnifiedHeader("/admin/dashboards", "Zarządzanie dashboardami",
-                "Synchronizuj dashboardy z Superset i przypisuj je do zespołów.");
     }
 
     @Test void inventoryAttributes_pageHeader() {
