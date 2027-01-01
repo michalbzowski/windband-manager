@@ -471,6 +471,24 @@ class AiVerifyReportUiTest extends UiTestBase {
             driver.manage().window().setSize(before);
         }
 
+        // (5b) Szeroki ekran (1440px): kontener TRZYMA marginesy boczne — wycentrowana
+        //      kolumna, a nie treść rozlana do samych krawędzi (regresja `max-width: none`
+        //      z mobile-first pass; Pico od 1280px zawęża .container do 1200px).
+        try {
+            driver.manage().window().setSize(new org.openqa.selenium.Dimension(1440, 900));
+            awaitPageSettled();
+            assertThat((Boolean) js.executeScript("""
+                    var c = document.querySelector('.verify-ai-page .container');
+                    if (!c) { return false; }
+                    var cs = getComputedStyle(c);
+                    return cs.maxWidth !== 'none'
+                            && c.getBoundingClientRect().width < window.innerWidth - 40;"""))
+                    .as("szeroki ekran: kontener zawężony do kolumny (marginesy boczne)")
+                    .isEqualTo(true);
+        } finally {
+            driver.manage().window().setSize(before);
+        }
+
         // (6) Widok raportu jest smukly: bez listy muzykow i bez pewnosci modelu —
         //     pozostaja tylko glos, strony i akcje (decyzja z przegladu UX).
         Boolean slimOk = (Boolean) js.executeScript(

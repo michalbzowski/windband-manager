@@ -141,8 +141,11 @@
 
 <style>
 /* ── Raport spójności AI (flaga M1) — jedna karta na raz, mobile-first ─────── */
-/* Treść na całą szerokość ekranu — bez zawężenia kolumny (widok raportu AI). */
-.verify-ai-page .container { max-width: none; }
+/* Kontener pozostaje standardowy (Pico): <576px treść idzie od krawędzi
+   (mobile-first, celowo), a od 576px w górę to wycentrowana kolumna
+   z marginesami — dokładnie jak w pozostałych widokach aplikacji.
+   NIE dodawać tu `max-width: none` — rozlewa treść do samych krawędzi
+   na szerokich ekranach i wygląda nieestetycznie (zgłaszany defekt UX). */
 
 /* Menu (dashboard-header) jest zbędne na tym widoku — powrót zapewnia przycisk X. */
 .verify-ai-page .dashboard-header { display: none !important; }
