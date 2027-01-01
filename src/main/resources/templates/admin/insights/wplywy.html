@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Wpływy i rozliczenia')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Wpływy i rozliczenia', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Podsumowanie</h3>
+            <table class="table table-striped">
+                <tbody>
+                    <tr><td>Wpłynęło łączne</td><td><strong th:text="${#numbers.formatDecimal(wplywy.totalCollected, 1, 2)} + ' zł'">0</strong></td></tr>
+                    <tr><td>Liczba opłaconych uczestństw</td><td><strong th:text="${wplywy.totalPaidCount}">0</strong></td></tr>
+                    <tr><td>Oczekuje łączne</td><td><strong th:text="${#numbers.formatDecimal(wplywy.totalPendingAmount, 1, 2)} + ' zł'">0</strong></td></tr>
+                    <tr><td>Liczba oczekujących uczestństw</td><td><strong th:text="${wplywy.totalPendingCount}">0</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Per wydarzenie</h3>
+            <div th:if="${#lists.isEmpty(wplywy.events)}" class="alert alert-info">
+                Brak uczestństw z wpłatami — wydarzenie nie jest jeszcze rozliczane.
+            </div>
+            <table th:if="${not #lists.isEmpty(wplywy.events)}" class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Data</th><th>Wydarzenie</th>
+                        <th>Opłacone</th><th>Wpłynęło</th>
+                        <th>Oczekujące</th><th>Kwota oczekująca</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${wplywy.events}">
+                        <td th:text="${#temporals.format(row.eventDate, 'yyyy-MM-dd')}">data</td>
+                        <td th:text="${row.eventName}">wydarzenie</td>
+                        <td th:text="${row.paidCount}">0</td>
+                        <td th:text="${#numbers.formatDecimal(row.collected, 1, 2)} + ' zł'">0</td>
+                        <td>
+                            <span th:if="${row.pendingCount > 0}" class="badge bg-warning" th:text="${row.pendingCount}">0</span>
+                            <span th:unless="${row.pendingCount > 0}">—</span>
+                        </td>
+                        <td th:text="${#numbers.formatDecimal(row.pendingAmount, 1, 2)} + ' zł'">0</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

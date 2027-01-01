@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Kalendarz operacyjny')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Kalendarz operacyjny', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <div th:if="${#lists.isEmpty(calendar)}" class="alert alert-info">
+                Brak nadchodzących prób i wydarzeń.
+            </div>
+            <table th:if="${not #lists.isEmpty(calendar)}" class="table table-striped">
+                <thead>
+                    <tr><th>Data</th><th>Godzina</th><th>Typ</th><th>Nazwa</th><th>Szczegóły</th><th>Frekwencja</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="item : ${calendar}">
+                        <td th:text="${#temporals.format(item.date, 'yyyy-MM-dd')}">data</td>
+                        <td th:text="${item.startTime != null ? #temporals.format(item.startTime, 'HH:mm') : '—'}">—</td>
+                        <td><span class="badge bg-secondary" th:text="${item.kind}">TYP</span></td>
+                        <td><a th:href="${item.href}" th:text="${item.title}">nazwa</a></td>
+                        <td th:text="${item.subtitle != null ? item.subtitle : ''}"></td>
+                        <td>
+                            <span th:if="${item.attendancePercentage != null}" th:text="${item.attendancePercentage} + '%'">—</span>
+                            <span th:unless="${item.attendancePercentage != null}">—</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

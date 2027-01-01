@@ -465,6 +465,7 @@
 
                 <p class="app-modal-section">Wgląd</p>
                 <ul>
+                    <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/admin/insights}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-gauge"></span> Dashboardy admina</a></li>
                     <li sec:authorize="hasAnyRole('ADMIN', 'SYSTEM_ADMIN')"><a th:href="@{/reports}" hx-target="#content" hx-swap="innerHTML transition:true" data-close><span class="ni ni-clipboard"></span> Raporty</a></li>
                 </ul>
 

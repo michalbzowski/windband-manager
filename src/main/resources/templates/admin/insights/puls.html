@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Puls zespołu')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Puls zespołu', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Skład</h3>
+            <table class="table table-striped">
+                <tbody>
+                    <tr><td>Aktywni członkowie</td><td><strong th:text="${puls.activeMembers}">0</strong></td></tr>
+                    <tr><td>Nieaktywni członkowie</td><td><strong th:text="${puls.inactiveMembers}">0</strong></td></tr>
+                    <tr><td>Mini (ponżej 18 lat)</td><td><strong th:text="${puls.minors}">0</strong></td></tr>
+                    <tr><td>Seniorzy</td><td><strong th:text="${puls.seniors}">0</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Rozkład instrumentów</h3>
+            <div th:if="${#lists.isEmpty(puls.instrumentDistribution)}" class="alert alert-info">
+                Brak danych o instrumentach.
+            </div>
+            <table th:if="${not #lists.isEmpty(puls.instrumentDistribution)}" class="table table-striped">
+                <thead><tr><th>Instrument</th><th>Liczba</th><th>Udział</th></tr></thead>
+                <tbody>
+                    <tr th:each="row : ${puls.instrumentDistribution}">
+                        <td th:text="${row.instrument}">instrument</td>
+                        <td th:text="${row.count}">0</td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-fill"
+                                     th:style="'width:' + ${puls.activeMembers > 0 ? (row.count * 100 / puls.activeMembers) : 0} + '%'"></div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Frekwencja prób (ostatnie)</h3>
+            <div th:if="${#lists.isEmpty(puls.attendanceTrend)}" class="alert alert-info">
+                Brak odbytych prób — trend pojawi się po pierwszej próbie.
+            </div>
+            <table th:if="${not #lists.isEmpty(puls.attendanceTrend)}" class="table table-striped">
+                <thead><tr><th>Data</th><th>Próba</th><th>Obecni</th><th>Frekwencja</th></tr></thead>
+                <tbody>
+                    <tr th:each="point : ${puls.attendanceTrend}">
+                        <td th:text="${#temporals.format(point.date, 'yyyy-MM-dd')}">data</td>
+                        <td th:text="${point.title}">próba</td>
+                        <td><span th:text="${point.present}">0</span> / <span th:text="${point.total}">0</span></td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-fill" th:style="'width:' + ${point.percentage} + '%'"></div>
+                            </div>
+                            <span th:text="${point.percentage} + '%'">0%</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>
