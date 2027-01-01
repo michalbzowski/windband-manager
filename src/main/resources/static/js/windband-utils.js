@@ -160,6 +160,20 @@
     }
 
     /**
+     * Nagłówki dla surowych fetch() mutujących: dokleja X-XSRF-TOKEN z ciasteczka.
+     * Konwencja z audytu CSRF 2026-12-31: surowe fetche pisane przed włączeniem
+     * CSRF (2026-10-27, PR #302) nie wysyłały tokenu i od tego momentu
+     * CsrfFilter odrzucał je z 403. Każdy mutujący surowy fetch powinien
+     * używać tego helpera zamiast ręcznych nagłówków.
+     */
+    function csrfHeaders(extra) {
+        var headers = extra ? Object.assign({}, extra) : {};
+        var token = getCookie('XSRF-TOKEN');
+        if (token) { headers['X-XSRF-TOKEN'] = token; }
+        return headers;
+    }
+
+    /**
      * Scroll a list row into view and apply a transient green highlight.
      * Shared by the members / events / rehearsals lists so a freshly
      * created or edited entity pulses green and is scrolled into view.
@@ -1106,6 +1120,7 @@
     global.Toast = Toast;
     global.fetchWithToast = fetchWithToast;
     global.getCookie = getCookie;
+    global.csrfHeaders = csrfHeaders;
 
     /**
          * Rehearsal attendance auto-save. Registered ONCE at page load using

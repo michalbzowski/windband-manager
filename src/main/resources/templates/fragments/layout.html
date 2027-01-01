@@ -707,9 +707,13 @@
 
 
     function doLogout() {
+        // CSRF (audyt 2026-12-31): bez X-XSRF-TOKEN CsrfFilter odrzuca
+        // logout z 403, a poniższy .then(i przekierowuje bez sprawdzania
+        // response.ok) udawał wylogowanie — sesja serwerowa przeżywała.
         fetch('/api/auth/logout', {
             method: 'POST',
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            headers: csrfHeaders()
         })
             .then(function(response) {
                 window.location.href = '/login';
