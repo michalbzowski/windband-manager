@@ -8,7 +8,6 @@ import pl.michalbzowski.windband.application.service.ConsentService;
 import pl.michalbzowski.windband.application.service.ConsentPageData;
 import pl.michalbzowski.windband.domain.member.ConsentType;
 
-import java.util.Map;
 import java.util.UUID;
 
 @Controller
@@ -26,13 +25,6 @@ public class ConsentController {
         model.addAttribute("token", data.token());
         model.addAttribute("consentMap", data.consentMap());
         model.addAttribute("consentTypes", ConsentType.values());
-
-        // Provide display names (could use enum method)
-        model.addAttribute("displayNames", Map.of(
-                ConsentType.EVENTS, "Wydarzenia",
-                ConsentType.MANAGER_MESSAGES, "Wiadomości od zarządzającego",
-                ConsentType.INVENTORY_SUMMARY, "Podsumowania inwentaryzacji"
-        ));
 
         return "consent/form";
     }

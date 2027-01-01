@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Frekwencja prób')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Frekwencja prób', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Podsumowanie</h3>
+            <table class="table table-striped">
+                <tbody>
+                    <tr><td>Próby zaplanowane (nadchodzące)</td><td><strong th:text="${frekwencja.plannedRehearsals}">0</strong></td></tr>
+                    <tr><td>Próby odbyte (okno 6 miesięcy)</td><td><strong th:text="${frekwencja.heldRehearsals}">0</strong></td></tr>
+                    <tr><td>Średnia frekwencja w oknie</td><td><strong th:text="${frekwencja.avgAttendancePercentage} + '%'">0%</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Heata: obecność per członek / miesiąc</h3>
+            <div th:if="${#lists.isEmpty(frekwencja.rows)}" class="alert alert-info">
+                Brak rekordów frekwencji w oknie 6 miesięcy.
+            </div>
+            <table th:if="${not #lists.isEmpty(frekwencja.rows)}" class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Członek</th>
+                        <th th:each="month : ${frekwencja.months}" th:text="${month}">2027-01</th>
+                        <th>Obecności łącznie</th>
+                        <th>Nieusprawiedliwione łącznie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${frekwencja.rows}">
+                        <td th:text="${row.memberName}">Imię Nazwisko</td>
+                        <td th:each="cell : ${row.cells}"
+                            th:text="${cell.present + cell.excused + cell.unexcused + cell.noResponse == 0} ? '—' : (${cell.percentage} + '%')">0%</td>
+                        <td th:text="${row.totalPresent}">0</td>
+                        <td th:text="${row.totalUnexcused}">0</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Najgorsi — nieusprawiedliwione absencje</h3>
+            <div th:if="${#lists.isEmpty(frekwencja.worstAbsences)}" class="alert alert-info">
+                Brak nieusprawiedliwionych absencji w oknie.
+            </div>
+            <table th:if="${not #lists.isEmpty(frekwencja.worstAbsences)}" class="table table-striped">
+                <thead>
+                    <tr><th>Członek</th><th>Nieusprawiedliwione</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${frekwencja.worstAbsences}">
+                        <td th:text="${row.memberName}">Imię Nazwisko</td>
+                        <td><span class="badge bg-warning" th:text="${row.totalUnexcused}">0</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Najlepsi — obecności na próbach</h3>
+            <div th:if="${#lists.isEmpty(frekwencja.topAttendance)}" class="alert alert-info">
+                Brak rekordów obecności w oknie.
+            </div>
+            <table th:if="${not #lists.isEmpty(frekwencja.topAttendance)}" class="table table-striped">
+                <thead>
+                    <tr><th>Członek</th><th>Obecności</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${frekwencja.topAttendance}">
+                        <td th:text="${row.memberName}">Imię Nazwisko</td>
+                        <td><span class="badge bg-success" th:text="${row.totalPresent}">0</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

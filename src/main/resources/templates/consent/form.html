@@ -34,7 +34,7 @@
                        name="grant"
                        th:checked="${consentMap.get(type)}"
                        onchange="this.form.submit()"/>
-                <span th:text="${displayNames.get(type)}">Typ</span>
+                <span th:text="${type.displayName}">Typ</span>
             </label>
         </form>
     </div>
