@@ -94,7 +94,9 @@ class AdminInsightsQueryServiceTest {
         Rehearsal newer = Rehearsal.schedule(LocalDate.now().minusDays(1),
                 LocalTime.of(18, 0), "OS", band);
         Member present = newMember("Jan", "Kowalski", band);
+        Member absent = newMember("Anna", "Nowak", band);
         older.recordAttendance(present, AttendanceStatus.PRESENT);
+        older.recordAttendance(absent, AttendanceStatus.UNEXCUSED);
         newer.recordAttendance(present, AttendanceStatus.UNEXCUSED);
 
         when(memberQueryService.getActiveMemberCount(TEAM_ID)).thenReturn(1L);
@@ -111,7 +113,9 @@ class AdminInsightsQueryServiceTest {
         assertThat(view.attendanceTrend().get(0).date()).isEqualTo(older.getDate());
         assertThat(view.attendanceTrend().get(1).date()).isEqualTo(newer.getDate());
         assertThat(view.attendanceTrend().get(0).present()).isEqualTo(1);
-        assertThat(view.attendanceTrend().get(0).percentage()).isEqualTo(100);
+        assertThat(view.attendanceTrend().get(0).total()).isEqualTo(2);
+        // total=2 rozstrzyga dzielenie od mnożenia (mutant PIT): 1/2 => 50, nie 200
+        assertThat(view.attendanceTrend().get(0).percentage()).isEqualTo(50);
     }
 
     // === Wpływy i rozliczenia ===
