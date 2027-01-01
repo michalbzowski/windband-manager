@@ -10,7 +10,6 @@
 7. [JasperReports Integration (local, in-app)](#jasperreports-integration-local-in-app)
 8. [Page Controllers & Templates](#page-controllers--templates)
 9. [Security](#security)
-10. [Superset Integration](#superset-integration)
 11. [Testing](#testing)
 12. [Key Patterns & Conventions](#key-patterns--conventions)
 13. [Common Pitfalls](#common-pitfalls)
@@ -26,7 +25,7 @@
 
 ## Overview
 
-Wind band management application ("Zarzadzanie orkiestra deta"). DDD/CQRS-light with Ports & Adapters architecture. Manages members, instruments, groups, rehearsals, events, inventory (uniforms/instruments/awards/orders), dashboards (Superset), and multi-tenant team access.
+Wind band management application ("Zarzadzanie orkiestra deta"). DDD/CQRS-light with Ports & Adapters architecture. Manages members, instruments, groups, rehearsals, events, inventory (uniforms/instruments/awards/orders), team dashboards, and multi-tenant team access.
 
 ## Architecture
 
@@ -42,7 +41,6 @@ pl.michalbzowski.windband/
     inventory/               <-- UniformItem, InstrumentItem, AwardItem, InventoryOrder,
                                  AssetAssignmentHistory, attribute defs, OrderStatus, etc.
     user/                    <-- AppUser, UserTeamRole, TeamRole
-    dashboard/               <-- SupersetDashboard, DashboardBandAssignment
   application/               <-- Use cases (no framework deps)
     command/                 <-- Command services (write operations)
       member/                <-- MemberCommandService, InstrumentCommandService, GroupCommandService
@@ -69,7 +67,6 @@ pl.michalbzowski.windband/
         user/                <-- SpringDataAppUserRepository, SpringDataUserTeamRoleRepository
   config/                    <-- SecurityConfig, TestSecurityConfig, RestTemplateConfig, etc.
   infrastructure/
-    superset/                <-- SupersetClient, SupersetApiDtos
 ```
 
 **Key rule:** Domain repositories are interfaces in `domain/` with ALL methods defined. Spring Data interfaces in `adapter/out/persistence/` extend ONLY `JpaRepository` (no custom methods). Adapter classes implement domain repository interfaces and delegate to Spring Data.
@@ -81,8 +78,7 @@ pl.michalbzowski.windband/
 - **Spring Security** + **Keycloak** (OIDC Authorization Code Flow)
 - **Thymeleaf** + **HTMX** (server-rendered SPA-like UI)
 - **JPA/Hibernate**, **Lombok**
-- **Apache HttpClient 5** (Superset API calls with Host header manipulation)
-- **Superset** (embedded dashboards via guest tokens + RLS)
+- **Apache HttpClient 5** (RestTemplate transport for outbound HTTP)
 - **Testcontainers** (PostgreSQL for integration tests)
 - **Selenium** + **WebDriverManager** (UI tests)
 - **ArchUnit** (architecture rule enforcement)
@@ -107,14 +103,13 @@ windband-manager/
             persistence/     <-- Repository adapters + Spring Data interfaces
         config/              <-- SecurityConfig, TestSecurityConfig, RestTemplateConfig, etc.
         infrastructure/
-          superset/          <-- SupersetClient, SupersetApiDtos
       resources/
         templates/           <-- Thymeleaf templates
           fragments/layout.html
           members/, instruments/, tags/, groups/, rehearsals/, events/,
-          inventory/, orders/, reports/, dashboards/, band/
+          inventory/, orders/, reports/, band/
         static/
-          js/                <-- htmx.min.js, windband-utils.js, superset-embedded-sdk.js
+          js/                <-- htmx.min.js, windband-utils.js
         db/migration/        <-- Flyway migrations V1-V17
         application.yml
         application-local.yml
@@ -185,8 +180,7 @@ windband-manager/
 - **TeamRole**: ADMIN, MEMBER
 
 #### Dashboard Context
-- **SupersetDashboard** (superset_dashboards): supersetId (Integer, unique), supersetUuid (String, unique), embeddedUuid, title, slug, description, icon, position, active, embedded, firstSyncedAt, lastSyncedAt.
-- **DashboardBandAssignment** (dashboard_band_assignments): dashboard + band + autoAssignNew + assignedAt + assignedBy. Unique constraint: dashboard+band.
+Removed 2027-01-01 together with the dead Superset scaffolding. Admin dashboards are native now (Thymeleaf + JPA): `/admin/insights` — Puls zespołu, Wpływy i rozliczenia, Kalendarz operacyjny.
 
 ### Repository Interfaces (Domain)
 
@@ -203,8 +197,6 @@ All repository interfaces are in `domain/` packages. They define ALL methods —
 | InventoryRepository | saveUniformItem, findAllUniformItems, findAllUniformItemsByBandId, findUniformItemsByMember, findUniformItemById, deleteUniformItem, saveInstrumentItem, findAllInstrumentItems, findAllInstrumentItemsByBandId, findInstrumentItemsByMember, findInstrumentItemById, deleteInstrumentItem, saveOrder, findAllOrders, findAllOrdersByBandId, findOrdersByMember, findOrdersByStatus, findOrderById, saveAssignment, deleteAssignment, findHistoryByUniformItem, findHistoryByInstrumentItem, findHistoryByMember, findActiveAssignments |
 | AppUserRepository | save, findById, findByUsername, findByEmail, existsByUsername, existsByEmail, findByExternalId |
 | UserTeamRoleRepository | (Spring Data) findByUserId, etc. |
-| SupersetDashboardRepository | (Spring Data) findBySupersetId, findByActiveTrueOrderByPositionAsc, existsBySupersetId, findActiveByBandId |
-| DashboardBandAssignmentRepository | (Spring Data) findByDashboardIdAndBandId, findByBandId, findByDashboardId, existsByDashboardIdAndBandId, findAssignmentsForDashboard, deleteByDashboardIdAndBandId, existsBySupersetIdAndBandId |
 
 ## API Endpoints
 
@@ -364,11 +356,6 @@ Generates a PDF inside windband using the local `.jrxml` template from `src/main
 | DELETE | /api/inventory/uniforms/{id} | Delete uniform |
 | DELETE | /api/inventory/instruments/{id} | Delete instrument |
 
-#### /api/dashboards — SupersetGuestTokenController
-| Method | Path | Description |
-|---|---|---|
-| GET | /api/dashboards/{id}/guest-token | Generate guest token for embedded dashboard |
-
 #### /api/reports — ReportController
 | Method | Path | Description |
 |---|---|---|
@@ -488,26 +475,7 @@ Adds global model attributes: `userTeams`, `activeTeamId`, `activeTeamSlug`, `ac
 
 ## Superset Integration
 
-### Flow
-1. Admin opens `/admin/dashboards` -> triggers `POST /admin/dashboards/sync`
-2. `DashboardSyncService.syncFromSuperset()` fetches all dashboards from Superset API
-3. For each: insert if new, update if changed, deactivate if unpublished
-4. Registers embedded dashboard in Superset (gets `embeddedUuid`)
-5. User opens `/dashboards/{id}` -> frontend calls `GET /api/dashboards/{id}/guest-token`
-6. `SupersetGuestTokenController` generates guest token with RLS clause `band_id = {bandId}`
-7. Frontend embeds dashboard using Superset Embedded SDK with the guest token
-
-### SupersetClient
-- Login: POST `/api/v1/security/login` -> access token
-- List dashboards: GET `/api/v1/dashboard/`
-- Guest token: POST `/api/v1/security/guest_token/` with RLS `band_id = {bandId}`
-- Register embedded: POST `/api/v1/dashboard/{id}/embedded` with allowed_domains
-- CSRF token: GET `/api/v1/security/csrf_token/` (available but not used in current flow)
-
-### Key IDs
-- `supersetId` (Integer) — used for guest token API calls
-- `supersetUuid` (String) — Superset's internal UUID
-- `embeddedUuid` (String) — registered via embedded dashboard API, used by frontend SDK
+**Removed 2027-01-01.** The Apache Superset integration (June 2026) was abandoned after four days of fighting: commit 9a6f6132 hid the UI, and the remaining dead scaffolding (SupersetClient, domain/dashboard, `/dashboards`, `/admin/dashboards`, `/api/dashboards/**`, embedded SDK) was cut on 2027-01-01. Admin dashboards are native now (Thymeleaf + JPA): `/admin/insights`. Flyway migrations V15–V17 stay as applied DB history; tables `superset_dashboards` / `dashboard_band_assignments` are orphaned.
 
 ## Testing
 
