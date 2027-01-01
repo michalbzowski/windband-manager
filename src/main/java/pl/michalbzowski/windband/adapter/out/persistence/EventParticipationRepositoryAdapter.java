@@ -24,6 +24,11 @@ public class EventParticipationRepositoryAdapter implements EventParticipationRe
     }
 
     @Override
+    public java.util.List<EventParticipation> findAllByBandId(Long bandId) {
+        return springDataRepo.findByBandEvent_Band_Id(bandId);
+    }
+
+    @Override
     public void delete(EventParticipation participation) {
         springDataRepo.delete(participation);
     }
