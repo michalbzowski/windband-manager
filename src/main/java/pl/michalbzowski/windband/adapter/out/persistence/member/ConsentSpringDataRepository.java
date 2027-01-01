@@ -32,6 +32,11 @@ public class ConsentSpringDataRepository implements ConsentRepository {
     }
 
     @Override
+    public List<Consent> findAllByBandId(Long bandId) {
+        return jpaRepository.findAllByMember_Band_Id(bandId);
+    }
+
+    @Override
     public void delete(Consent consent) {
         jpaRepository.delete(consent);
     }

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Biblioteka nut — przepływ')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Biblioteka nut — przepływ', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Zatory</h3>
+            <table class="table table-striped">
+                <tbody>
+                    <tr><td>Utwory łącznie</td><td><strong th:text="${nuty.totalCompositions}">0</strong></td></tr>
+                    <tr><td>Utwory bez części (partitur)</td><td><strong th:text="${nuty.withoutParts}">0</strong></td></tr>
+                    <tr><td>Utwory z częściami poza bookletem</td><td><strong th:text="${nuty.missingBooklet}">0</strong></td></tr>
+                    <tr><td>Nieudane analizy score</td><td><strong th:text="${nuty.failedAnalyses}">0</strong></td></tr>
+                    <tr><td>Najstarsza analiza (dni)</td><td><strong th:text="${nuty.oldestAnalysisDays}">0</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Przepływ: utwór → analiza → części → booklet</h3>
+            <div th:if="${#lists.isEmpty(nuty.rows)}" class="alert alert-info">
+                Brak utworów w bibliotece tego zespołu.
+            </div>
+            <table th:if="${not #lists.isEmpty(nuty.rows)}" class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Utwór</th>
+                        <th>Status</th>
+                        <th>Części</th>
+                        <th>Analiza score</th>
+                        <th>Wiek analizy (dni)</th>
+                        <th>Booklet</th>
+                        <th>Zator</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${nuty.rows}">
+                        <td th:text="${row.title}">Utwór</td>
+                        <td th:text="${row.status}">DRAFT</td>
+                        <td th:text="${row.partsCount}">0</td>
+                        <td th:text="${row.analysisPhase} ?: '—'">Udana</td>
+                        <td th:text="${row.analysisAgeDays} ?: '—'">0</td>
+                        <td>
+                            <span th:if="${row.inBooklet}" class="badge bg-success">✓</span>
+                            <span th:unless="${row.inBooklet}" class="badge bg-secondary">—</span>
+                        </td>
+                        <td>
+                            <span th:if="${row.bottleneck}" class="badge bg-warning">zator</span>
+                            <span th:unless="${row.bottleneck}" class="badge bg-success">ok</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

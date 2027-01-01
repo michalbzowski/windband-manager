@@ -1,5 +1,7 @@
 package pl.michalbzowski.windband.domain.composition;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -24,6 +26,12 @@ public interface ScoreAnalysisRepository extends JpaRepository<ScoreAnalysis, Lo
     Optional<ScoreAnalysis> findFirstByCompositionIdOrderByIdDesc(Long compositionId);
 
     boolean existsByCompositionId(Long compositionId);
+
+    /**
+     * Admin dashboard batch read: every analysis for the given compositions,
+     * chronological by id. Empty collection in → empty list out (no query).
+     */
+    List<ScoreAnalysis> findAllByCompositionIdInOrderByIdAsc(Collection<Long> compositionIds);
 
     /**
      * US-4.1 "latest" endpoint helper: band-scoped by construction — the caller MUST

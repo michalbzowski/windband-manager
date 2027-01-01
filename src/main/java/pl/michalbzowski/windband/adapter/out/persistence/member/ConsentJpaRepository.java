@@ -13,4 +13,5 @@ import java.util.Optional;
 public interface ConsentJpaRepository extends JpaRepository<Consent, Long> {
     Optional<Consent> findByMemberAndConsentType(Member member, ConsentType consentType);
     List<Consent> findByMember(Member member);
+    List<Consent> findAllByMember_Band_Id(Long bandId);
 }

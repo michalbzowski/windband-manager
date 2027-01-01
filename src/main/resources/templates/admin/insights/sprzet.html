@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Ewidencja sprzętu')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Ewidencja sprzętu', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Stany per kategoria</h3>
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>Kategoria</th><th>Łącznie</th><th>Stany</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(sprzet.categories)}">
+                        <td colspan="3">Brak sprzętu w tej ewidencji.</td>
+                    </tr>
+                    <tr th:each="row : ${sprzet.categories}">
+                        <td th:text="${row.displayName}">Instrument</td>
+                        <td><strong th:text="${row.total}">0</strong></td>
+                        <td>
+                            <span th:each="sc : ${row.statuses}" class="badge bg-secondary" th:text="${sc.status} + ': ' + ${sc.count}">Dostępny: 0</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Otwarte serwisy instrumentów</h3>
+            <div th:if="${#lists.isEmpty(sprzet.openServices)}" class="alert alert-info">
+                Brak otwartych serwisów.
+            </div>
+            <table th:if="${not #lists.isEmpty(sprzet.openServices)}" class="table table-striped">
+                <thead>
+                    <tr><th>Instrument</th><th>Serwis</th><th>Termin</th><th>Status</th><th>Priorytet</th><th>Zaległy</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${sprzet.openServices}">
+                        <td th:text="${row.instrument} ?: '—'">Instrument</td>
+                        <td th:text="${row.serviceType} ?: '—'">Przegląd</td>
+                        <td th:text="${row.serviceDate} ?: '—'">2027-01-01</td>
+                        <td th:text="${row.status}">Zaplanowana</td>
+                        <td th:text="${row.priority} ?: '—'">Normalna</td>
+                        <td>
+                            <span th:if="${row.overdue}" class="badge bg-warning">zaległy</span>
+                            <span th:unless="${row.overdue}" class="badge bg-success">w terminie</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Otwarte potrzeby (priorytet malejąco)</h3>
+            <div th:if="${#lists.isEmpty(sprzet.openNeeds)}" class="alert alert-info">
+                Brak otwartych potrzeb.
+            </div>
+            <table th:if="${not #lists.isEmpty(sprzet.openNeeds)}" class="table table-striped">
+                <thead>
+                    <tr><th>Pozycja</th><th>Priorytet</th><th>Status</th><th>Ilość</th><th>Szacowany koszt</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${sprzet.openNeeds}">
+                        <td th:text="${row.itemName}">Pozycja</td>
+                        <td th:text="${row.priority} ?: '—'">Normalna</td>
+                        <td th:text="${row.status}">Nowe</td>
+                        <td th:text="${row.quantity}">1</td>
+                        <td th:text="${row.estimatedTotalCost}">0.00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

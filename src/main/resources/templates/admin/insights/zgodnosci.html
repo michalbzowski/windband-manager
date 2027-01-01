@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Zgodności i RODO')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Zgodności i RODO', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:unless="${hasTeam}" class="alert alert-info">
+            Nie należysz do żadnego zespołu.
+        </div>
+
+        <div th:if="${hasTeam}">
+            <h3>Wskaźniki zgodności</h3>
+            <table class="table table-striped">
+                <tbody>
+                    <tr><td>Członkowie bez jakiejkolwiek zgody</td><td><strong th:text="${zgodnosci.membersWithoutAnyConsent}">0</strong></td></tr>
+                    <tr><td>Tokeny zgód bez odpowiedzi</td><td><strong th:text="${zgodnosci.tokensWithoutResponse}">0</strong></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Coverage zgód (aktywni członkowie)</h3>
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>Rodzaj zgody</th><th>Udzielone</th><th>Aktywni</th><th>Coverage</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="cov : ${zgodnosci.coverage}">
+                        <td th:text="${cov.consentType.displayName}">Wydarzenia</td>
+                        <td th:text="${cov.granted}">0</td>
+                        <td th:text="${cov.total}">0</td>
+                        <td th:text="${cov.percentage} + '%'">0%</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Per członek</h3>
+            <div th:if="${#lists.isEmpty(zgodnosci.rows)}" class="alert alert-info">
+                Brak aktywnych członków w zespole.
+            </div>
+            <table th:if="${not #lists.isEmpty(zgodnosci.rows)}" class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Członek</th>
+                        <th>Wydarzenia</th>
+                        <th>Wiadomości od zarządzającego</th>
+                        <th>Podsumowania inwentaryzacji</th>
+                        <th>Jakiekolwiek zgody</th>
+                        <th>Token</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${zgodnosci.rows}">
+                        <td th:text="${row.memberName}">Imię Nazwisko</td>
+                        <td>
+                            <span th:if="${row.events}" class="badge bg-success">✓</span>
+                            <span th:unless="${row.events}" class="badge bg-secondary">—</span>
+                        </td>
+                        <td>
+                            <span th:if="${row.managerMessages}" class="badge bg-success">✓</span>
+                            <span th:unless="${row.managerMessages}" class="badge bg-secondary">—</span>
+                        </td>
+                        <td>
+                            <span th:if="${row.inventorySummary}" class="badge bg-success">✓</span>
+                            <span th:unless="${row.inventorySummary}" class="badge bg-secondary">—</span>
+                        </td>
+                        <td>
+                            <span th:if="${row.anyConsent}" class="badge bg-success">tak</span>
+                            <span th:unless="${row.anyConsent}" class="badge bg-warning">brak</span>
+                        </td>
+                        <td>
+                            <span th:if="${row.hasToken}" class="badge bg-info">wysłany</span>
+                            <span th:unless="${row.hasToken}" class="badge bg-secondary">—</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

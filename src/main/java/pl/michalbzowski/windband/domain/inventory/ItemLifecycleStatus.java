@@ -10,10 +10,20 @@ package pl.michalbzowski.windband.domain.inventory;
  * - LOST: reported lost, investigation pending
  */
 public enum ItemLifecycleStatus {
-    AVAILABLE,
-    ASSIGNED,
-    IN_SERVICE,
-    RETIRED_FROM_STOCK,
-    DISPOSED,
-    LOST
+    AVAILABLE("Dostępny"),
+    ASSIGNED("Przypisany"),
+    IN_SERVICE("W serwisie"),
+    RETIRED_FROM_STOCK("Wycofany ze stanu"),
+    DISPOSED("Zutylizowany"),
+    LOST("Zagubiony");
+
+    private final String displayName;
+
+    ItemLifecycleStatus(String displayName) {
+        this.displayName = displayName;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
 }

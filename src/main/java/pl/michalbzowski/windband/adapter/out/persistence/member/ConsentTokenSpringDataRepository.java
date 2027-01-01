@@ -6,6 +6,7 @@ import pl.michalbzowski.windband.domain.member.ConsentToken;
 import pl.michalbzowski.windband.domain.member.ConsentTokenRepository;
 import pl.michalbzowski.windband.domain.member.Member;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,11 @@ public class ConsentTokenSpringDataRepository implements ConsentTokenRepository 
     @Override
     public Optional<ConsentToken> findByMember(Member member) {
         return jpaRepository.findByMember(member);
+    }
+
+    @Override
+    public List<ConsentToken> findAllByBandId(Long bandId) {
+        return jpaRepository.findAllByMember_Band_Id(bandId);
     }
 
     @Override

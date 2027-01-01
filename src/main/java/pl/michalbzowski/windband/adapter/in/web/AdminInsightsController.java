@@ -10,13 +10,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import pl.michalbzowski.windband.adapter.in.security.WindbandOidcUser;
 import pl.michalbzowski.windband.application.query.dashboard.AdminInsightsQueryService;
+import pl.michalbzowski.windband.application.query.dashboard.AttendanceHeatmapQueryService;
+import pl.michalbzowski.windband.application.query.dashboard.ConsentCoverageQueryService;
+import pl.michalbzowski.windband.application.query.dashboard.EquipmentRegistryQueryService;
+import pl.michalbzowski.windband.application.query.dashboard.ScoreLibraryFlowQueryService;
 import pl.michalbzowski.windband.application.query.meeting.MeetingQueryService;
 import pl.michalbzowski.windband.application.query.team.TeamQueryService;
 
 /**
  * Admin insight dashboards: Puls zespołu, Wpływy i rozliczenia,
- * Kalendarz operacyjny. Access is gated by the existing /admin/** rule
- * in SecurityConfig (ADMIN, SYSTEM_ADMIN). Scope = user's active team.
+ * Kalendarz operacyjny, Frekwencja prób, Zgodności i RODO,
+ * Biblioteka nut — przepływ, Ewidencja sprzętu. Access is gated by the
+ * existing /admin/** rule in SecurityConfig (ADMIN, SYSTEM_ADMIN).
+ * Scope = user's active team.
  */
 @Controller
 @RequestMapping("/admin/insights")
@@ -26,6 +32,10 @@ public class AdminInsightsController {
     private final AdminInsightsQueryService insightsQueryService;
     private final MeetingQueryService meetingQueryService;
     private final TeamQueryService teamQueryService;
+    private final AttendanceHeatmapQueryService attendanceHeatmapQueryService;
+    private final ConsentCoverageQueryService consentCoverageQueryService;
+    private final ScoreLibraryFlowQueryService scoreLibraryFlowQueryService;
+    private final EquipmentRegistryQueryService equipmentRegistryQueryService;
 
     @GetMapping
     public String index(@AuthenticationPrincipal OidcUser oidcUser,
@@ -76,6 +86,58 @@ public class AdminInsightsController {
                     teamQueryService.getBandName(teamId).orElse("—"));
         }
         return "admin/insights/kalendarz";
+    }
+
+    @GetMapping("/frekwencja")
+    public String frekwencja(@AuthenticationPrincipal OidcUser oidcUser,
+                             HttpSession session, Model model) {
+        Long teamId = resolveActiveTeamId(oidcUser, session);
+        model.addAttribute("hasTeam", teamId != null);
+        model.addAttribute("frekwencja", attendanceHeatmapQueryService.buildFrekwencja(teamId));
+        if (teamId != null) {
+            model.addAttribute("teamName",
+                    teamQueryService.getBandName(teamId).orElse("—"));
+        }
+        return "admin/insights/frekwencja";
+    }
+
+    @GetMapping("/zgodnosci")
+    public String zgodnosci(@AuthenticationPrincipal OidcUser oidcUser,
+                            HttpSession session, Model model) {
+        Long teamId = resolveActiveTeamId(oidcUser, session);
+        model.addAttribute("hasTeam", teamId != null);
+        model.addAttribute("zgodnosci", consentCoverageQueryService.buildZgodnosci(teamId));
+        if (teamId != null) {
+            model.addAttribute("teamName",
+                    teamQueryService.getBandName(teamId).orElse("—"));
+        }
+        return "admin/insights/zgodnosci";
+    }
+
+    @GetMapping("/nuty")
+    public String nuty(@AuthenticationPrincipal OidcUser oidcUser,
+                       HttpSession session, Model model) {
+        Long teamId = resolveActiveTeamId(oidcUser, session);
+        model.addAttribute("hasTeam", teamId != null);
+        model.addAttribute("nuty", scoreLibraryFlowQueryService.buildNuty(teamId));
+        if (teamId != null) {
+            model.addAttribute("teamName",
+                    teamQueryService.getBandName(teamId).orElse("—"));
+        }
+        return "admin/insights/nuty";
+    }
+
+    @GetMapping("/sprzet")
+    public String sprzet(@AuthenticationPrincipal OidcUser oidcUser,
+                         HttpSession session, Model model) {
+        Long teamId = resolveActiveTeamId(oidcUser, session);
+        model.addAttribute("hasTeam", teamId != null);
+        model.addAttribute("sprzet", equipmentRegistryQueryService.buildSprzet(teamId));
+        if (teamId != null) {
+            model.addAttribute("teamName",
+                    teamQueryService.getBandName(teamId).orElse("—"));
+        }
+        return "admin/insights/sprzet";
     }
 
     /**
