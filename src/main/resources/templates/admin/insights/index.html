@@ -44,6 +44,22 @@
                 <p class="text-muted">Stany per kategoria, bliskie terminy przeglądów i serwisów, otwarte potrzeby z priorytetami.</p>
             </article>
         </div>
+
+        <h3 th:if="${isSystemAdmin}">Dashboardy systemowe <small class="text-muted">(rola: system admin)</small></h3>
+        <div th:if="${isSystemAdmin}" class="dashboard-cards-grid">
+            <article class="dashboard-card">
+                <h3><a th:href="@{/admin/insights/uzytkownicy}">Użytkownicy i uprawnienia</a></h3>
+                <p class="text-muted">Higiena bazy użytkowników: aktywność, ostatnie logowania, role per zespół, nadmiarowe dostępy.</p>
+            </article>
+            <article class="dashboard-card">
+                <h3><a th:href="@{/admin/insights/integracje}">Zdrowie integracji</a></h3>
+                <p class="text-muted">Klucze LLM (wiek, właściciel), fazy analiz nut, statusy powiadomień email — ciche awarie na żywo.</p>
+            </article>
+            <article class="dashboard-card">
+                <h3><a th:href="@{/admin/insights/zespoly}">Porównanie zespołów</a></h3>
+                <p class="text-muted">Składy, frekwencja prób i finanse (opłacone / oczekujące) wszystkich zespołów w jednym widoku.</p>
+            </article>
+        </div>
     </section>
 </main>
 

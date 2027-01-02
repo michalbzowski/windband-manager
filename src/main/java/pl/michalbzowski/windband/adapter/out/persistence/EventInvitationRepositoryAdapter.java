@@ -51,6 +51,11 @@ public class EventInvitationRepositoryAdapter implements EventInvitationReposito
     }
 
     @Override
+    public long countByStatus(NotificationStatus status) {
+        return springDataRepo.countByStatus(status);
+    }
+
+    @Override
     public void delete(EventInvitation invitation) {
         springDataRepo.delete(invitation);
     }

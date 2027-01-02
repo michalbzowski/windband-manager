@@ -18,4 +18,6 @@ public interface SpringDataEventInvitationRepository extends JpaRepository<Event
     List<EventInvitation> findByBandEventIdAndStatus(Long eventId, NotificationStatus status);
 
     long countByBandEventIdAndStatusNot(Long eventId, NotificationStatus status);
+
+    long countByStatus(NotificationStatus status);
 }

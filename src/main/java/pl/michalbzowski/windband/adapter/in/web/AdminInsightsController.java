@@ -42,6 +42,8 @@ public class AdminInsightsController {
                         HttpSession session, Model model) {
         Long teamId = resolveActiveTeamId(oidcUser, session);
         model.addAttribute("hasTeam", teamId != null);
+        model.addAttribute("isSystemAdmin",
+                oidcUser instanceof WindbandOidcUser windbandUser && windbandUser.isSystemAdmin());
         if (teamId != null) {
             model.addAttribute("teamName",
                     teamQueryService.getBandName(teamId).orElse("—"));

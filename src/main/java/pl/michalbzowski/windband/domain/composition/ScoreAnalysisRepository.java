@@ -27,6 +27,9 @@ public interface ScoreAnalysisRepository extends JpaRepository<ScoreAnalysis, Lo
 
     boolean existsByCompositionId(Long compositionId);
 
+    /** Phase counter for the system health dashboard (#9 integracje). */
+    long countByPhase(ScoreAnalysis.Phase phase);
+
     /**
      * Admin dashboard batch read: every analysis for the given compositions,
      * chronological by id. Empty collection in → empty list out (no query).

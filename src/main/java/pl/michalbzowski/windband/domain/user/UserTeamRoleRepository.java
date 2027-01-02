@@ -7,6 +7,9 @@ public interface UserTeamRoleRepository {
 
     UserTeamRole save(UserTeamRole role);
 
+    /** All role assignments — system dashboard batch read (users × teams is small). */
+    List<UserTeamRole> findAll();
+
     Optional<UserTeamRole> findByUserIdAndTeamId(Long userId, Long teamId);
 
     List<UserTeamRole> findByUserId(Long userId);
