@@ -134,6 +134,32 @@ class SystemAdminAccessSecurityTest {
         assertThat(listAfterRevoke.body()).doesNotContain("multiuser");
     }
 
+    @Test
+    void systemInsightsDashboardsAreSystemAdminOnly() throws Exception {
+        Login sysAdmin = login("admin", "admin");
+        Login teamAdmin = login("teamadmin", "teamadmin");
+
+        java.util.Map<String, String> pages = java.util.Map.of(
+                "/admin/insights/uzytkownicy", "Użytkownicy i uprawnienia",
+                "/admin/insights/integracje", "Zdrowie integracji",
+                "/admin/insights/zespoly", "Porównanie zespołów");
+
+        for (java.util.Map.Entry<String, String> page : pages.entrySet()) {
+            HttpResponse<String> allowed = get(sysAdmin, page.getKey());
+            assertThat(allowed.statusCode())
+                    .as("dashboard systemowy %s dla SYSTEM_ADMIN (body=%s)",
+                            page.getKey(), abbrev(allowed.body()))
+                    .isEqualTo(200);
+            assertThat(allowed.body()).contains(page.getValue());
+
+            HttpResponse<String> denied = get(teamAdmin, page.getKey());
+            assertThat(denied.statusCode())
+                    .as("dashboard systemowy %s dla ADMINa bez SYSTEM_ADMIN", page.getKey())
+                    .isNotEqualTo(200);
+            assertThat(denied.body()).doesNotContain(page.getValue());
+        }
+    }
+
     // ------------------------------------------------------------------
     // Pomocniki HTTP — form login + ciasteczka jak w przeglądarce (bez Selenium)
     // ------------------------------------------------------------------

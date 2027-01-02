@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Użytkownicy i uprawnienia')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Użytkownicy i uprawnienia', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <h3>Podsumowanie</h3>
+        <table class="table table-striped">
+            <tbody>
+                <tr><td>Użytkownicy ogółem</td><td><strong th:text="${view.totalUsers}">0</strong></td></tr>
+                <tr><td>Nieaktywni</td><td><strong th:text="${view.inactiveUsers}">0</strong></td></tr>
+                <tr><td>System adminzy</td><td><strong th:text="${view.systemAdmins}">0</strong></td></tr>
+                <tr><td>Nigdy niezalogowani</td><td><strong th:text="${view.neverLoggedIn}">0</strong></td></tr>
+                <tr><td>Nie logowali się ponad 90 dni</td><td><strong th:text="${view.staleLogins}">0</strong></td></tr>
+            </tbody>
+        </table>
+
+        <h3>Użytkownicy</h3>
+        <div th:if="${#lists.isEmpty(view.rows)}" class="alert alert-info">
+            Brak użytkowników w bazie.
+        </div>
+        <table th:if="${not #lists.isEmpty(view.rows)}" class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Nazwa użytkownika</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Ostatnie logowanie</th>
+                    <th>Role w zespołach</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="row : ${view.rows}">
+                    <td th:text="${row.username}">użytkownik</td>
+                    <td th:text="${row.email}">mail</td>
+                    <td>
+                        <span class="badge" th:classappend="${row.active} ? 'bg-success' : 'bg-danger'"
+                              th:text="${row.active} ? 'aktywny' : 'nieaktywny'">status</span>
+                        <span th:if="${row.systemAdmin}" class="badge bg-warning">system admin</span>
+                    </td>
+                    <td th:text="${row.lastLoginAt} == null ? 'nigdy' : ${row.lastLoginAt} + ' (' + ${row.daysSinceLogin} + ' dni temu)'">—</td>
+                    <td>
+                        <span class="badge bg-info" th:text="${row.teamRoleCount}">0</span>
+                        <small th:if="${not #strings.isEmpty(row.teamRoles)}" class="text-muted" th:text="${row.teamRoles}">role</small>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Zdrowie integracji')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Zdrowie integracji', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <h3>Klucze LLM</h3>
+        <div th:if="${#lists.isEmpty(view.llmKeys)}" class="alert alert-info">
+            Nikt nie dodał jeszcze klucza LLM.
+        </div>
+        <table th:if="${not #lists.isEmpty(view.llmKeys)}" class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Dostawca</th>
+                    <th>Etykieta</th>
+                    <th>Key hint</th>
+                    <th>Właściciel</th>
+                    <th>Wiek (dni)</th>
+                    <th>Ostatnia zmiana</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="key : ${view.llmKeys}">
+                    <td th:text="${key.provider}">provider</td>
+                    <td th:text="${key.label}">etykieta</td>
+                    <td><code th:text="${key.keyHint}">hint</code></td>
+                    <td th:text="${key.ownerUsername}">użytkownik</td>
+                    <td th:text="${key.ageDays}">0</td>
+                    <td th:text="${key.updatedAt}">—</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3>Analizy nut — fazy</h3>
+        <table class="table table-striped">
+            <tbody>
+                <tr><td>Oczekujące (PENDING)</td><td><strong th:text="${view.pendingAnalyses}">0</strong></td></tr>
+                <tr><td>W toku (RUNNING)</td><td><strong th:text="${view.runningAnalyses}">0</strong></td></tr>
+                <tr><td>Ukończone (SUCCEEDED)</td><td><strong th:text="${view.succeededAnalyses}">0</strong></td></tr>
+                <tr><td>Błędy (FAILED)</td><td><strong th:text="${view.failedAnalyses}">0</strong></td></tr>
+            </tbody>
+        </table>
+
+        <h3>Powiadomienia email (zaproszenia) — statusy</h3>
+        <table class="table table-striped">
+            <tbody>
+                <tr><td>Nie wysłane (NOT_SENT)</td><td><strong th:text="${view.notSentEmails}">0</strong></td></tr>
+                <tr><td>W kolejce (QUEUED)</td><td><strong th:text="${view.queuedEmails}">0</strong></td></tr>
+                <tr><td>Wysłane (SENT)</td><td><strong th:text="${view.sentEmails}">0</strong></td></tr>
+                <tr><td>Błędy (FAILED)</td><td><strong th:text="${view.failedEmails}">0</strong></td></tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

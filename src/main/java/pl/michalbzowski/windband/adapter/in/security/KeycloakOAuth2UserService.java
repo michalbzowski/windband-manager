@@ -158,7 +158,9 @@ public class KeycloakOAuth2UserService extends OidcUserService {
         // 1. Try by external ID (Keycloak subject)
         var byExternalId = appUserRepository.findByExternalId(subjectId);
         if (byExternalId.isPresent()) {
-            return byExternalId.get();
+            AppUser user = byExternalId.get();
+            user.updateLastLogin();
+            return appUserRepository.save(user);
         }
 
         // 2. Try by email
@@ -167,6 +169,7 @@ public class KeycloakOAuth2UserService extends OidcUserService {
             AppUser user = byEmail.get();
             // Link to Keycloak subject for future logins
             user.setExternalId(subjectId);
+            user.updateLastLogin();
             appUserRepository.save(user);
             return user;
         }
@@ -174,7 +177,9 @@ public class KeycloakOAuth2UserService extends OidcUserService {
         // 3. Try by username
         var byUsername = appUserRepository.findByUsername(username);
         if (byUsername.isPresent()) {
-            return byUsername.get();
+            AppUser user = byUsername.get();
+            user.updateLastLogin();
+            return appUserRepository.save(user);
         }
 
         // 4. Auto-provision: create new AppUser
@@ -183,6 +188,7 @@ public class KeycloakOAuth2UserService extends OidcUserService {
         // Mark as inactive until team is created.
         log.info("Auto-provisioning AppUser from Keycloak: {} (subject: {})", username, subjectId);
         AppUser newUser = AppUser.createExternalUser(username, email, subjectId, firstName, lastName);
+        newUser.updateLastLogin();
         return appUserRepository.save(newUser);
     }
 }

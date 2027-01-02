@@ -11,6 +11,9 @@ public interface LlmApiKeyRepository {
 
     LlmApiKey save(LlmApiKey key);
 
+    /** All keys system-wide — system dashboard batch read (#9 integracje). */
+    List<LlmApiKey> findAll();
+
     List<LlmApiKey> findByOwnerId(Long ownerId);
 
     Optional<LlmApiKey> findByOwnerIdAndProvider(Long ownerId, LlmProvider provider);

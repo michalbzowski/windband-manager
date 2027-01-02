@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Porównanie zespołów')}"></head>
+<body class="dashboard-page">
+    <div th:replace="~{fragments/layout :: dialogs}"></div>
+
+<main class="container" id="content">
+    <section class="dashboard-upcoming">
+        <header th:replace="~{fragments/layout :: dashboard-header}"></header>
+
+        <nav th:replace="~{fragments/page-header :: page-header-b('/admin/insights', 'Porównanie zespołów', null, null, null, null, null, null, null, null, null)}"></nav>
+
+        <div th:if="${#lists.isEmpty(view.rows)}" class="alert alert-info">
+            Brak zespołów w bazie.
+        </div>
+        <table th:if="${not #lists.isEmpty(view.rows)}" class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Zespół</th>
+                    <th>Aktywni członkowie</th>
+                    <th>Frekwencja prób</th>
+                    <th>Wpływy opłacone</th>
+                    <th>Wpływy oczekujące</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="row : ${view.rows}">
+                    <td th:text="${row.bandName}">zespół</td>
+                    <td th:text="${row.activeMembers}">0</td>
+                    <td>
+                        <div class="progress">
+                            <div class="progress-fill"
+                                 th:style="'width:' + ${row.attendancePercentage} + '%'"></div>
+                        </div>
+                        <small class="text-muted" th:text="${#numbers.formatDecimal(row.attendancePercentage, 1, 1)} + '%'">0%</small>
+                    </td>
+                    <td th:text="${#numbers.formatDecimal(row.collected, 1, 2)} + ' zł'">0 zł</td>
+                    <td th:text="${#numbers.formatDecimal(row.pending, 1, 2)} + ' zł'">0 zł</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<div th:replace="~{fragments/layout :: footer-scripts}"></div>
+</body>
+</html>

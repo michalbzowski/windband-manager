@@ -19,5 +19,8 @@ public interface EventInvitationRepository {
 
     long countByEventIdAndStatusNot(Long eventId, NotificationStatus status);
 
+    /** Status counter for the system health dashboard (#9 integracje). */
+    long countByStatus(NotificationStatus status);
+
     void delete(EventInvitation invitation);
 }
